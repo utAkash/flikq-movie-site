@@ -1,0 +1,42 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    color-scheme: dark;
+  }
+
+  html,
+  body,
+  #root {
+    @apply h-full;
+  }
+
+  body {
+    @apply bg-black text-zinc-100 antialiased;
+    @apply selection:bg-amber-500/30 selection:text-amber-100;
+  }
+}
+
+@layer utilities {
+  .flikq-container {
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8;
+  }
+
+  .flikq-scrollbar::-webkit-scrollbar {
+    height: 6px;
+    width: 6px;
+  }
+
+  .flikq-scrollbar::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  .flikq-scrollbar::-webkit-scrollbar-thumb {
+    background: rgba(148, 163, 184, 0.7);
+    border-radius: 9999px;
+  }
+
+  .flikq-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: rgba(250, 204, 21, 0.8);
+  }
+}
