@@ -69,7 +69,7 @@ export function HeroCarousel() {
     const title = getDisplayTitle(current);
     const year = getYear(current);
     const genres = mapGenres(current.genre_ids).slice(0, 3);
-    const backdrop = getBackdropUrl(current.backdrop_path, "w1280");
+    const backdrop = getBackdropUrl(current.backdrop_path, "original");
     const poster = getPosterUrl(current.poster_path, "w500");
     const rating = current.vote_average ? Math.round(current.vote_average * 10) / 10 : undefined;
     const contentLabel = getContentLabel(current, mediaType);
@@ -116,61 +116,89 @@ export function HeroCarousel() {
     return null;
   }
 
-  const { title, year, genres, backdrop, rating, contentLabel } = heroMeta;
+  const { title, year, genres, backdrop, poster, rating, contentLabel } = heroMeta;
 
   return (
-    <section className="relative mb-10 mt-3">
-      <div className="absolute inset-0 overflow-hidden">
+    <section className="relative mb-10 mt-3 overflow-hidden">
+      {/* Background backdrop image */}
+      <div className="absolute inset-0">
         {backdrop && (
           <img
             src={backdrop}
             alt={title}
-            loading="lazy"
-            className="h-full w-full object-cover opacity-40 blur-sm"
+            loading="eager"
+            className="h-full w-full object-cover"
           />
         )}
-        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/85 to-black/95" />
+        {/* Dark gradient overlay for text readability */}
+        <div className="absolute inset-0 bg-gradient-to-r from-black via-black/80 to-black/40" />
+        <div className="absolute inset-0 bg-gradient-to-t from-black via-transparent to-black/50" />
       </div>
 
       <div className="relative">
-        <div className="flikq-container flex h-[260px] items-end py-6 sm:h-[320px] sm:py-10 md:h-[380px] lg:h-[440px] lg:py-14">
-          <div className="max-w-xl space-y-3 sm:space-y-4">
-            <h1 className="text-2xl font-semibold tracking-tight text-zinc-50 sm:text-3xl md:text-4xl lg:text-5xl">
-              {title}
-            </h1>
+        <div className="flikq-container flex h-[400px] items-center py-6 sm:h-[450px] sm:py-10 md:h-[500px] lg:h-[550px] lg:py-14">
+          <div className="flex w-full flex-col items-start gap-6 md:flex-row md:items-center md:gap-8">
+            {/* Text content - LEFT side */}
+            <div className="max-w-xl flex-1 space-y-3 sm:space-y-4">
+              <h1 className="text-2xl font-semibold tracking-tight text-zinc-50 drop-shadow-2xl sm:text-3xl md:text-4xl lg:text-5xl">
+                {title}
+              </h1>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-300 sm:text-sm">
-              <span className="rounded-full border border-amber-400/50 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200">
-                {contentLabel}
-              </span>
-              {year && <span>{year}</span>}
-              {genres.length > 0 && <span>• {genres.join(" • ")}</span>}
-              {rating && <span>• ★ {rating}</span>}
-              <span className="hidden text-amber-300/80 sm:inline">AI thinks you might love this.</span>
+              <div className="flex flex-wrap items-center gap-3 text-xs text-zinc-200 sm:text-sm">
+                <span className="rounded-full border border-amber-400/60 bg-amber-400/20 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.3em] text-amber-200 backdrop-blur">
+                  {contentLabel}
+                </span>
+                {year && <span>{year}</span>}
+                {genres.length > 0 && <span>• {genres.join(" • ")}</span>}
+                {rating && <span>• ★ {rating}</span>}
+              </div>
+
+              <p className="hidden text-amber-300/90 text-xs sm:inline-block">AI thinks you might love this.</p>
+
+              {current.overview && (
+                <p className="line-clamp-3 max-w-lg text-sm text-zinc-200 drop-shadow-lg sm:text-base">
+                  {current.overview}
+                </p>
+              )}
+
+              <div className="flex flex-wrap gap-3 pt-2 sm:pt-3">
+                <button
+                  type="button"
+                  onClick={handleViewDetails}
+                  className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-black shadow-[0_0_35px_rgba(251,191,36,0.9)] hover:brightness-110"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-black/70" />
+                  Watch Details
+                </button>
+                <button
+                  type="button"
+                  onClick={handleViewDetails}
+                  className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-black/70 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-amber-100 backdrop-blur shadow-[0_0_28px_rgba(0,0,0,0.9)] hover:border-amber-300 hover:bg-amber-400/10"
+                >
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  Find Where to Watch
+                </button>
+              </div>
             </div>
 
-            <div className="flex flex-wrap gap-3 pt-2 sm:pt-3">
-              <button
-                type="button"
-                onClick={handleViewDetails}
-                className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-amber-400 via-yellow-500 to-amber-500 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-black shadow-[0_0_35px_rgba(251,191,36,0.9)] hover:brightness-110"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-black/70" />
-                Watch Details
-              </button>
-              <button
-                type="button"
-                onClick={handleViewDetails}
-                className="inline-flex items-center gap-2 rounded-full border border-amber-400/60 bg-black/70 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-amber-100 shadow-[0_0_28px_rgba(0,0,0,0.9)] hover:border-amber-300 hover:bg-amber-400/10"
-              >
-                <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                Find Where to Watch
-              </button>
-            </div>
+            {/* Poster - RIGHT side (hidden on mobile) */}
+            {poster && (
+              <div className="hidden md:block">
+                <div className="relative h-72 w-48 overflow-hidden rounded-2xl border border-amber-400/30 shadow-[0_0_40px_rgba(251,191,36,0.4)] lg:h-80 lg:w-56">
+                  <img
+                    src={poster}
+                    alt={title}
+                    loading="eager"
+                    className="h-full w-full object-cover"
+                  />
+                </div>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="mt-5 flex items-center justify-between gap-3 flikq-container">
+        {/* Indicators and controls */}
+        <div className="flikq-container flex items-center justify-between gap-3 pb-6">
           <div className="flex items-center gap-2">
             {items.map((item, i) => (
               <button
@@ -192,14 +220,14 @@ export function HeroCarousel() {
             <button
               type="button"
               onClick={handlePrev}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-black/70 text-xs text-zinc-200 hover:border-amber-400 hover:text-amber-200"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-black/70 backdrop-blur text-xs text-zinc-200 hover:border-amber-400 hover:text-amber-200"
             >
               ‹
             </button>
             <button
               type="button"
               onClick={handleNext}
-              className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-black/70 text-xs text-zinc-200 hover:border-amber-400 hover:text-amber-200"
+              className="flex h-8 w-8 items-center justify-center rounded-full border border-zinc-700 bg-black/70 backdrop-blur text-xs text-zinc-200 hover:border-amber-400 hover:text-amber-200"
             >
               ›
             </button>
