@@ -1,0 +1,232 @@
+const TMDB_API_KEY = (import.meta.env.VITE_TMDB_API_KEY ?? "") as string;
+
+const TMDB_BASE_URL = "https://api.themoviedb.org/3" as const;
+export const TMDB_IMAGE_BASE_URL = "https://image.tmdb.org/t/p" as const;
+
+export type MediaType = "movie" | "tv";
+
+export interface TmdbGenre {
+  id: number;
+  name: string;
+}
+
+export interface TmdbTitle {
+  id: number;
+  media_type?: MediaType;
+  title?: string;
+  name?: string;
+  original_title?: string;
+  original_name?: string;
+  overview?: string;
+  poster_path?: string | null;
+  backdrop_path?: string | null;
+  vote_average?: number;
+  vote_count?: number;
+  popularity?: number;
+  release_date?: string;
+  first_air_date?: string;
+  genre_ids?: number[];
+  original_language?: string;
+  origin_country?: string[];
+}
+
+export interface TmdbPaginatedResponse<T> {
+  page: number;
+  results: T[];
+  total_pages: number;
+  total_results: number;
+}
+
+export interface TmdbDetail extends TmdbTitle {
+  genres?: TmdbGenre[];
+  runtime?: number | null;
+  episode_run_time?: number[];
+  number_of_seasons?: number;
+  number_of_episodes?: number;
+  status?: string;
+  tagline?: string;
+  homepage?: string | null;
+  imdb_id?: string | null;
+}
+
+export interface TmdbCastMember {
+  id: number;
+  name: string;
+  character?: string;
+  profile_path?: string | null;
+  order?: number;
+}
+
+export interface TmdbCreditsResponse {
+  id: number;
+  cast: TmdbCastMember[];
+}
+
+export interface TmdbVideo {
+  id: string;
+  key: string;
+  name: string;
+  site: string;
+  type: string;
+  official?: boolean;
+}
+
+export interface TmdbVideosResponse {
+  id: number;
+  results: TmdbVideo[];
+}
+
+export interface TmdbWatchProvider {
+  provider_id: number;
+  provider_name: string;
+  logo_path: string | null;
+  display_priority?: number;
+}
+
+export interface TmdbWatchProviderRegion {
+  link: string;
+  flatrate?: TmdbWatchProvider[];
+  free?: TmdbWatchProvider[];
+  ads?: TmdbWatchProvider[];
+  rent?: TmdbWatchProvider[];
+  buy?: TmdbWatchProvider[];
+}
+
+export interface TmdbWatchProvidersResponse {
+  id: number;
+  results: Record<string, TmdbWatchProviderRegion>;
+}
+
+const HENTAI_KEYWORD_ID = "198385" as const;
+
+export const GENRE_MAP: Record<number, string> = {
+  28: "Action",
+  12: "Adventure",
+  16: "Animation",
+  35: "Comedy",
+  80: "Crime",
+  99: "Documentary",
+  18: "Drama",
+  10751: "Family",
+  14: "Fantasy",
+  36: "History",
+  27: "Horror",
+  10402: "Music",
+  9648: "Mystery",
+  10749: "Romance",
+  878: "Science Fiction",
+  10770: "TV Movie",
+  53: "Thriller",
+  10752: "War",
+  37: "Western",
+  10759: "Action & Adventure",
+  10762: "Kids",
+  10763: "News",
+  10764: "Reality",
+  10765: "Sci-Fi & Fantasy",
+  10766: "Soap",
+  10767: "Talk",
+  10768: "War & Politics",
+};
+
+export function mapGenres(genreIds?: number[]): string[] {
+  if (!genreIds || !genreIds.length) return [];
+  const seen = new Set<number>();
+  const names: string[] = [];
+  for (const id of genreIds) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    const name = GENRE_MAP[id];
+    if (name) names.push(name);
+  }
+  return names;
+}
+
+const cache = new Map<string, unknown>();
+
+function buildUrl(path: string, params?: Record<string, string | number | boolean | undefined>) {
+  const url = new URL(path, TMDB_BASE_URL + "/");
+  const searchParams = url.searchParams;
+  searchParams.set("api_key", TMDB_API_KEY);
+  searchParams.set("language", "en-US");
+  searchParams.set("include_adult", "false");
+
+  if (params) {
+    for (const [key, value] of Object.entries(params)) {
+      if (value === undefined || value === null) continue;
+      searchParams.set(key, String(value));
+    }
+  }
+
+  return url.toString();
+}
+
+async function tmdbFetch<T>(
+  path: string,
+  params?: Record<string, string | number | boolean | undefined>,
+  options?: { cacheKey?: string; useCache?: boolean }
+): Promise<T> {
+  const cacheKey = options?.cacheKey ?? `${path}?${JSON.stringify(params ?? {})}`;
+
+  if (options?.useCache !== false && cache.has(cacheKey)) {
+    return cache.get(cacheKey) as T;
+  }
+
+  if (!TMDB_API_KEY) {
+    throw new Error("TMDB API key is missing. Please add VITE_TMDB_API_KEY to your environment variables.");
+  }
+
+  const url = buildUrl(path, params);
+
+  const res = await fetch(url);
+  if (!res.ok) {
+    throw new Error(`TMDB request failed: ${res.status} ${res.statusText}`);
+  }
+
+  const data = (await res.json()) as T;
+  if (options?.useCache !== false) {
+    cache.set(cacheKey, data as unknown);
+  }
+
+  return data;
+}
+
+export function getDisplayTitle(item: TmdbTitle): string {
+  return item.title || item.name || item.original_title || item.original_name || "Untitled";
+}
+
+export function getYear(item: TmdbTitle): string | undefined {
+  const date = item.release_date || item.first_air_date;
+  if (!date) return undefined;
+  return date.slice(0, 4);
+}
+
+export function getMediaTypeFromResult(result: TmdbTitle, fallback: MediaType): MediaType {
+  if (result.media_type === "movie" || result.media_type === "tv") return result.media_type;
+  if (result.title || result.original_title) return "movie";
+  if (result.name || result.original_name) return "tv";
+  return fallback;
+}
+
+export function getPosterUrl(path?: string | null, size: "w154" | "w185" | "w342" | "w500" | "w780" | "original" = "w342") {
+  if (!path) return undefined;
+  return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
+}
+
+export function getBackdropUrl(path?: string | null, size: "w300" | "w780" | "w1280" | "original" = "w780") {
+  if (!path) return undefined;
+  return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
+}
+
+export async function fetchTrending(
+  mediaType: "all" | MediaType,
+  timeWindow: "day" | "week" = "day"
+): Promise<TmdbPaginatedResponse<TmdbTitle>> {
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>(`trending/${mediaType}/${timeWindow}`, undefined, {
+    cacheKey: `trending:${mediaType}:${timeWindow}`,
+  });
+}
+
+export async function discoverMovies(params?: Record<string, string | number | boolean | undefined>) {
+  const merged: Record<string, string | number | boolean | undefined> = { ...(params ?? {}) };
+  const existing = 
