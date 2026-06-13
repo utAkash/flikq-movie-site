@@ -232,7 +232,6 @@ export async function discoverMovies(params?: Record<string, string | number | b
   const existing = merged.without_keywords;
   const hentaiId = HENTAI_KEYWORD_ID;
   merged.without_keywords = existing ? `${String(existing)},${hentaiId}` : hentaiId;
-
   return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>("discover/movie", merged, {
     cacheKey: `discover:movie:${JSON.stringify(merged)}`,
   });
@@ -243,7 +242,6 @@ export async function discoverTv(params?: Record<string, string | number | boole
   const existing = merged.without_keywords;
   const hentaiId = HENTAI_KEYWORD_ID;
   merged.without_keywords = existing ? `${String(existing)},${hentaiId}` : hentaiId;
-
   return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>("discover/tv", merged, {
     cacheKey: `discover:tv:${JSON.stringify(merged)}`,
   });
