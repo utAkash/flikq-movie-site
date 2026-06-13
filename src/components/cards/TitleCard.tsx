@@ -120,4 +120,56 @@ export function TitleCard({ item, fallbackMediaType = "movie", priority }: Title
           <h3 className="line-clamp-1 text-sm font-semibold text-zinc-50 sm:text-base">
             {title}
           </h3>
-          {genres.length > 0 
+          {genres.length > 0 && (
+            <p className="line-clamp-1 text-[11px] text-zinc-400">{genres.join(" • ")}</p>
+          )}
+          {item.overview && (
+            <p className="line-clamp-2 text-[11px] text-zinc-500">
+              {item.overview}
+            </p>
+          )}
+        </div>
+
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <button
+            type="button"
+            onClick={handleToggleWatchlist}
+            className={cn(
+              "inline-flex items-center gap-1 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] transition",
+              inWatchlist
+                ? "border-amber-400 bg-amber-400/90 text-black shadow-[0_0_22px_rgba(251,191,36,0.9)]"
+                : "border-zinc-700 bg-zinc-950/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100"
+            )}
+          >
+            <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+            {inWatchlist ? "Saved" : "Watchlist"}
+          </button>
+          <span className="text-[10px] uppercase tracking-[0.3em] text-zinc-500">
+            Details
+          </span>
+        </div>
+      </div>
+    </Link>
+  );
+}
+
+export function TitleCardSkeleton() {
+  return (
+    <div className="flex h-full flex-col overflow-hidden rounded-3xl border border-zinc-900 bg-gradient-to-b from-zinc-900/80 via-black/90 to-zinc-950/90">
+      <div className="relative overflow-hidden">
+        <div className="aspect-[2/3] w-full animate-pulse bg-zinc-900/80" />
+      </div>
+      <div className="flex flex-1 flex-col justify-between gap-2 px-3 pb-3 pt-2 sm:px-4 sm:pb-4 sm:pt-3">
+        <div className="space-y-2">
+          <div className="h-3 w-3/4 rounded bg-zinc-800" />
+          <div className="h-2 w-1/2 rounded bg-zinc-900" />
+          <div className="h-2 w-full rounded bg-zinc-900" />
+        </div>
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <div className="h-7 w-20 rounded-full bg-zinc-900" />
+          <div className="h-2 w-12 rounded bg-zinc-900" />
+        </div>
+      </div>
+    </div>
+  );
+}
