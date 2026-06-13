@@ -229,4 +229,143 @@ export async function fetchTrending(
 
 export async function discoverMovies(params?: Record<string, string | number | boolean | undefined>) {
   const merged: Record<string, string | number | boolean | undefined> = { ...(params ?? {}) };
-  const existing = 
+  const existing = merged.without_keywords;
+  const hentaiId = HENTAI_KEYWORD_ID;
+  merged.without_keywords = existing ? `${String(existing)},${hentaiId}` : hentaiId;
+
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>("discover/movie", merged, {
+    cacheKey: `discover:movie:${JSON.stringify(merged)}`,
+  });
+}
+
+export async function discoverTv(params?: Record<string, string | number | boolean | undefined>) {
+  const merged: Record<string, string | number | boolean | undefined> = { ...(params ?? {}) };
+  const existing = merged.without_keywords;
+  const hentaiId = HENTAI_KEYWORD_ID;
+  merged.without_keywords = existing ? `${String(existing)},${hentaiId}` : hentaiId;
+
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>("discover/tv", merged, {
+    cacheKey: `discover:tv:${JSON.stringify(merged)}`,
+  });
+}
+
+export async function fetchNowPlayingMovies(params?: Record<string, string | number | boolean | undefined>) {
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>("movie/now_playing", params, {
+    cacheKey: `now_playing:${JSON.stringify(params ?? {})}`,
+  });
+}
+
+export async function fetchPopular(mediaType: MediaType, params?: Record<string, string | number | boolean | undefined>) {
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>(`${mediaType}/popular`, params, {
+    cacheKey: `popular:${mediaType}:${JSON.stringify(params ?? {})}`,
+  });
+}
+
+export async function fetchTopRated(mediaType: MediaType, params?: Record<string, string | number | boolean | undefined>) {
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>(`${mediaType}/top_rated`, params, {
+    cacheKey: `top_rated:${mediaType}:${JSON.stringify(params ?? {})}`,
+  });
+}
+
+export async function searchMulti(query: string, page = 1) {
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle & { media_type?: string }>>(
+    "search/multi",
+    { query, page },
+    { cacheKey: `search:${query}:${page}`, useCache: false }
+  );
+}
+
+export async function fetchDetail(id: number, mediaType: MediaType): Promise<TmdbDetail> {
+  return tmdbFetch<TmdbDetail>(`${mediaType}/${id}`, undefined, {
+    cacheKey: `detail:${mediaType}:${id}`,
+  });
+}
+
+export async function fetchCredits(id: number, mediaType: MediaType): Promise<TmdbCreditsResponse> {
+  return tmdbFetch<TmdbCreditsResponse>(`${mediaType}/${id}/credits`, undefined, {
+    cacheKey: `credits:${mediaType}:${id}`,
+  });
+}
+
+export async function fetchVideos(id: number, mediaType: MediaType): Promise<TmdbVideosResponse> {
+  return tmdbFetch<TmdbVideosResponse>(`${mediaType}/${id}/videos`, undefined, {
+    cacheKey: `videos:${mediaType}:${id}`,
+  });
+}
+
+export async function fetchSimilar(id: number, mediaType: MediaType): Promise<TmdbPaginatedResponse<TmdbTitle>> {
+  return tmdbFetch<TmdbPaginatedResponse<TmdbTitle>>(`${mediaType}/${id}/similar`, undefined, {
+    cacheKey: `similar:${mediaType}:${id}`,
+  });
+}
+
+export async function fetchWatchProviders(id: number, mediaType: MediaType): Promise<TmdbWatchProvidersResponse> {
+  return tmdbFetch<TmdbWatchProvidersResponse>(`${mediaType}/${id}/watch/providers`, undefined, {
+    cacheKey: `providers:${mediaType}:${id}`,
+  });
+}
+
+export function pickBestTrailer(videos: TmdbVideo[]): TmdbVideo | undefined {
+  if (!videos.length) return undefined;
+  const youtube = videos.filter((v) => v.site === "YouTube");
+  const trailers = youtube.filter((v) => v.type === "Trailer");
+  const sorted = (trailers.length ? trailers : youtube).sort((a, b) => {
+    const aScore = (a.official ? 2 : 0) + (a.type === "Trailer" ? 1 : 0);
+    const bScore = (b.official ? 2 : 0) + (b.type === "Trailer" ? 1 : 0);
+    return bScore - aScore;
+  });
+  return sorted[0];
+}
+
+export type WatchAccessType = "free" | "subscription" | "rent" | "buy";
+
+export interface NormalizedProvider {
+  id: number;
+  name: string;
+  logoUrl?: string;
+  access: WatchAccessType;
+  region: string;
+  link?: string;
+}
+
+export function normalizeWatchProviders(
+  data: TmdbWatchProvidersResponse,
+  preferredRegionCodes: string[] = ["US", "IN", "GB"]
+): NormalizedProvider[] {
+  const normalized: NormalizedProvider[] = [];
+
+  for (const region of preferredRegionCodes) {
+    const regionData = data.results[region];
+    if (!regionData) continue;
+
+    const { link, flatrate, free, ads, rent, buy } = regionData;
+
+    const pushProviders = (items: TmdbWatchProvider[] | undefined, access: WatchAccessType) => {
+      if (!items) return;
+      for (const item of items) {
+        normalized.push({
+          id: item.provider_id,
+          name: item.provider_name,
+          logoUrl: item.logo_path ? getPosterUrl(item.logo_path, "w154") : undefined,
+          access,
+          region,
+          link,
+        });
+      }
+    };
+
+    pushProviders(free, "free");
+    pushProviders(ads, "free");
+    pushProviders(flatrate, "subscription");
+    pushProviders(rent, "rent");
+    pushProviders(buy, "buy");
+  }
+
+  const seen = new Set<string>();
+  return normalized.filter((p) => {
+    const key = `${p.id}:${p.access}:${p.region}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
