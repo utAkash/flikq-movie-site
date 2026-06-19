@@ -54,8 +54,6 @@ const STREAMING_LINKS_BY_ID: Record<number, string> = {
   337: "https://www.disneyplus.com/search/",
   350: "https://www.apple.com/apple-tv-plus/",
   384: "https://www.hbomax.com/search?q=",
-  386: "https://www.peacocktv.com/search?q=",
-  387: "https://www.peacocktv.com/search?q=",
   531: "https://www.paramountplus.com/search/",
   582: "https://www.starz.com/search?q=",
   613: "https://www.tubitv.com/search/",
@@ -64,30 +62,17 @@ const STREAMING_LINKS_BY_ID: Record<number, string> = {
 const STREAMING_LINKS_BY_NAME: Record<string, string> = {
   Netflix: "https://www.netflix.com/search?q=",
   "Amazon Prime Video": "https://www.amazon.com/s?k=",
-  "Amazon Video": "https://www.amazon.com/s?k=",
-  Hulu: "https://www.hulu.com/search?q=",
   "Disney Plus": "https://www.disneyplus.com/search/",
   "Disney+": "https://www.disneyplus.com/search/",
-  "Apple TV+": "https://www.apple.com/apple-tv-plus/",
-  "Apple TV Plus": "https://www.apple.com/apple-tv-plus/",
   "HBO Max": "https://www.hbomax.com/search?q=",
-  "Paramount+": "https://www.paramountplus.com/search/",
-  "Paramount Plus": "https://www.paramountplus.com/search/",
-  Peacock: "https://www.peacocktv.com/search?q=",
-  "Peacock Premium": "https://www.peacocktv.com/search?q=",
-  "Peacock Free": "https://www.peacocktv.com/search?q=",
-  Starz: "https://www.starz.com/search?q=",
+  "Apple TV+": "https://www.apple.com/apple-tv-plus/",
+  Hulu: "https://www.hulu.com/search?q=",
   "Tubi TV": "https://www.tubitv.com/search/",
   Tubi: "https://www.tubitv.com/search/",
-  "Pluto TV": "https://pluto.tv/search#",
-  Crackle: "https://www.crackle.com/search/",
-  Plex: "https://watch.plex.tv/search?q=",
-  Kanopy: "https://www.kanopy.com/search/",
   "Disney+ Hotstar": "https://www.hotstar.com/in/search?q=",
   Hotstar: "https://www.hotstar.com/in/search?q=",
   JioCinema: "https://www.jiocinema.com/search/",
   "Sony LIV": "https://www.sonyliv.com/search/",
-  SonyLIV: "https://www.sonyliv.com/search/",
   "ZEE5": "https://www.zee5.com/search?q=",
 };
 
@@ -103,6 +88,22 @@ function buildProviderStreamingUrl(provider: NormalizedProvider, movieTitle: str
   return `https://www.google.com/search?q=${queryPart}`;
 }
 
+// Multiple video server options for better reliability
+const getVideoServers = (imdbId: string | null, tmdbId: number, isMovie: boolean): { name: string; url: string }[] => {
+  if (!imdbId && !tmdbId) return [];
+  
+  const type = isMovie ? "movie" : "tv";
+  const id = imdbId || tmdbId;
+  
+  return [
+    { name: "Server 1 (VidSrc)", url: `https://vidsrc.xyz/embed/${type}/${id}` },
+    { name: "Server 2 (VidSrc.to)", url: `https://vidsrc.to/embed/${type}/${id}` },
+    { name: "Server 3 (2Embed)", url: `https://www.2embed.cc/embed/${type === "movie" ? "movie" : "tv"}/${id}` },
+    { name: "Server 4 (MultiEmbed)", url: `https://multiembed.mov/?video_id=${id}&tmdb=${imdbId ? 0 : 1}${!isMovie ? "&s=1&e=1" : ""}` },
+    { name: "Server 5 (SuperEmbed)", url: `https://multiembed.mov/directstream.php?video_id=${id}&tmdb=${imdbId ? 0 : 1}` },
+  ];
+};
+
 function buildWhyYouMightLike(detail: TmdbDetail, providers: NormalizedProvider[]): string {
   const year = getYear(detail);
   const genres = (detail.genres ?? []).map((g) => g.name);
@@ -111,19 +112,15 @@ function buildWhyYouMightLike(detail: TmdbDetail, providers: NormalizedProvider[
   const parts: string[] = [];
   if (genres.length) parts.push(`If you enjoy ${genres.slice(0, 2).join(" & ")} stories, this ${isSeries ? "series" : "film"} is a strong fit.`);
   else if (isSeries) parts.push("If you love long-form storytelling and character arcs, this series will keep you engaged.");
-  if (rating && rating >= 7.5) parts.push(`It's highly rated (${rating}/10 on TMDB), which usually means consistent quality and strong word of mouth.`);
-  else if (rating && rating >= 6.5) parts.push(`It has a solid TMDB score, suggesting a reliable watch even if it's not mainstream.`);
-  if (year) parts.push(`Released around ${year}, it balances modern production values with a style that still feels fresh today.`);
+  if (rating && rating >= 7.5) parts.push(`It's highly rated (${rating}/10 on TMDB).`);
+  else if (rating && rating >= 6.5) parts.push(`It has a solid TMDB score.`);
+  if (year) parts.push(`Released around ${year}.`);
   const freeProviders = providers.filter((p) => p.access === "free");
-  const subProviders = providers.filter((p) => p.access === "subscription");
   if (freeProviders.length) {
     const names = Array.from(new Set(freeProviders.map((p) => p.name))).slice(0, 3).join(", ");
-    parts.push(`Best of all, it's currently FREE TO WATCH on ${names} in at least one supported region.`);
-  } else if (subProviders.length) {
-    const names = Array.from(new Set(subProviders.map((p) => p.name))).slice(0, 3).join(", ");
-    parts.push(`You can stream it on subscription platforms like ${names}, so it's easy to start without extra rental fees.`);
+    parts.push(`Best of all, it's currently FREE TO WATCH on ${names}.`);
   }
-  if (parts.length === 0) return "Flikq's signals suggest this is a strong discovery pick based on genre, rating, and current audience interest.";
+  if (parts.length === 0) return "Flikq's signals suggest this is a strong discovery pick.";
   return parts.join(" ");
 }
 
@@ -137,6 +134,7 @@ export function DetailPage() {
   const [state, setState] = useState<DetailState>(createInitialState);
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showPlayerModal, setShowPlayerModal] = useState(false);
+  const [selectedServer, setSelectedServer] = useState(0);
   const { addToWatchlist, removeFromWatchlist, isInWatchlist, trackViewed } = useWatchlist();
 
   useEffect(() => {
@@ -198,7 +196,11 @@ export function DetailPage() {
   const poster = detail ? getPosterUrl(detail.poster_path, "w500") : undefined;
   const contentLabel = detail ? getContentLabel(detail, mediaType) : undefined;
   const imdbId = detail?.imdb_id ?? null;
-  const vidsrcUrl = imdbId && isMovie ? `https://vidsrc.to/embed/movie/${imdbId}` : null;
+  
+  // Get multiple video server options
+  const videoServers = detail ? getVideoServers(imdbId, detail.id, isMovie) : [];
+  const currentVideoUrl = videoServers[selectedServer]?.url || null;
+  
   const whyYouMightLike = detail ? buildWhyYouMightLike(detail, providers) : "";
   const freeProviders = providers.filter((p) => p.access === "free");
   const subProviders = providers.filter((p) => p.access === "subscription");
@@ -217,9 +219,9 @@ export function DetailPage() {
     });
   };
 
-  const handleOpenWatchFullMovie = () => { if (isMovie) setShowDisclaimer(true); };
+  const handleOpenWatchFullMovie = () => setShowDisclaimer(true);
   const handleCloseDisclaimer = () => setShowDisclaimer(false);
-  const handleContinueWatching = () => { setShowDisclaimer(false); setShowPlayerModal(true); };
+  const handleContinueWatching = () => { setShowDisclaimer(false); setShowPlayerModal(true); setSelectedServer(0); };
 
   if (!id || Number.isNaN(id)) return <div className="flikq-container py-10 text-sm text-red-400">Invalid title id.</div>;
 
@@ -234,8 +236,6 @@ export function DetailPage() {
             <div className="h-4 w-40 rounded bg-zinc-800" />
             <div className="h-8 w-3/4 rounded bg-zinc-800" />
             <div className="h-3 w-1/2 rounded bg-zinc-900" />
-            <div className="h-3 w-2/3 rounded bg-zinc-900" />
-            <div className="h-3 w-5/6 rounded bg-zinc-900" />
           </div>
         </div>
       </div>
@@ -327,17 +327,15 @@ export function DetailPage() {
             </div>
           </div>
         )}
-        {isMovie && (
-          <div className="flex flex-wrap items-center gap-3 pt-1 sm:pt-2">
-            <button type="button" onClick={handleOpenWatchFullMovie} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-red-500 to-rose-500 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white shadow-[0_0_32px_rgba(248,113,113,0.9)] hover:brightness-110">
-              <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/40">
-                <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-              </span>
-              <span>Watch Full Movie</span>
-            </button>
-            <p className="max-w-xl text-[11px] text-zinc-500 sm:text-xs">You'll be redirected to a third-party streaming server after a short disclaimer.</p>
-          </div>
-        )}
+        <div className="flex flex-wrap items-center gap-3 pt-1 sm:pt-2">
+          <button type="button" onClick={handleOpenWatchFullMovie} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-red-500 to-rose-500 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white shadow-[0_0_32px_rgba(248,113,113,0.9)] hover:brightness-110">
+            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/40">
+              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
+            </span>
+            <span>{isMovie ? "Watch Full Movie" : "Watch Full Episode"}</span>
+          </button>
+          <p className="max-w-xl text-[11px] text-zinc-500 sm:text-xs">You'll be redirected to a third-party streaming server after a short disclaimer.</p>
+        </div>
       </section>
 
       <section id="providers" className="flikq-container space-y-4 pb-6">
@@ -389,7 +387,7 @@ export function DetailPage() {
           <div className="absolute inset-0" onClick={handleCloseDisclaimer} />
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-950 via-black to-zinc-950 p-5 shadow-[0_0_30px_rgba(0,0,0,0.9)]">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">Leaving Flikq</p>
-            <p className="mt-3 text-sm text-zinc-200">You are now connecting to a third-party streaming server. We do not host these files. Please use an ad-blocker for the best experience. Continue?</p>
+            <p className="mt-3 text-sm text-zinc-200">You are now connecting to a third-party streaming server. We do not host these files. Please use an ad-blocker (uBlock Origin) for the best experience. Continue?</p>
             <div className="mt-4 flex justify-end gap-3 text-xs font-semibold uppercase tracking-[0.24em]">
               <button type="button" onClick={handleCloseDisclaimer} className="rounded-full border border-zinc-700 bg-black/70 px-4 py-1.5 text-zinc-200 hover:border-amber-300 hover:text-amber-100">Cancel</button>
               <button type="button" onClick={handleContinueWatching} className="rounded-full bg-gradient-to-r from-red-600 via-red-500 to-rose-500 px-4 py-1.5 text-white shadow-[0_0_22px_rgba(248,113,113,0.9)] hover:brightness-110">Continue Watching</button>
@@ -399,18 +397,50 @@ export function DetailPage() {
       )}
 
       {showPlayerModal && (
-        <div className="fixed inset-0 z-[1000] bg-black/90 backdrop-blur-sm">
-          <button type="button" onClick={() => setShowPlayerModal(false)} className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100">
+        <div className="fixed inset-0 z-[1000] bg-black/95 backdrop-blur-sm">
+          <button type="button" onClick={() => setShowPlayerModal(false)} className="absolute right-4 top-4 z-10 flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100">
             <span className="text-lg leading-none">×</span>
           </button>
-          <div className="flex h-full w-full items-center justify-center sm:px-6">
-            {vidsrcUrl ? (
-              <div className="relative mx-auto w-[100vw] h-[56.25vw] sm:h-auto sm:w-full sm:max-w-5xl sm:aspect-video overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-[0_0_40px_rgba(0,0,0,1)]">
-                <iframe src={vidsrcUrl} title={`${title} full player`} allowFullScreen frameBorder="0" referrerPolicy="origin" loading="lazy" sandbox="allow-forms allow-same-origin allow-scripts allow-top-navigation" allow="autoplay; encrypted-media; picture-in-picture" className="absolute inset-0 h-full w-full" />
+          
+          {/* Server selection bar */}
+          <div className="absolute left-0 right-0 top-0 z-10 flex flex-wrap items-center gap-2 bg-black/90 px-4 py-3 sm:px-6">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-amber-300/90">Server:</p>
+            {videoServers.map((server, idx) => (
+              <button
+                key={idx}
+                type="button"
+                onClick={() => setSelectedServer(idx)}
+                className={
+                  "rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.22em] transition " +
+                  (selectedServer === idx
+                    ? "border-amber-400 bg-amber-400/20 text-amber-100 shadow-[0_0_20px_rgba(251,191,36,0.7)]"
+                    : "border-zinc-700 bg-black/70 text-zinc-300 hover:border-amber-400/60 hover:text-amber-100")
+                }
+              >
+                {server.name}
+              </button>
+            ))}
+            <p className="ml-auto text-[10px] text-zinc-500">If one doesn't work, try another!</p>
+          </div>
+          
+          <div className="flex h-full w-full items-center justify-center px-2 pt-16 sm:px-6">
+            {currentVideoUrl ? (
+              <div className="relative mx-auto w-full max-w-6xl aspect-video overflow-hidden rounded-2xl border border-zinc-800 bg-black shadow-[0_0_40px_rgba(0,0,0,1)]">
+                <iframe
+                  key={selectedServer}
+                  src={currentVideoUrl}
+                  title={`${title} - ${videoServers[selectedServer]?.name}`}
+                  allowFullScreen
+                  frameBorder="0"
+                  referrerPolicy="origin"
+                  loading="lazy"
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
+                  className="absolute inset-0 h-full w-full"
+                />
               </div>
             ) : (
               <div className="mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 px-5 py-6 text-center text-sm text-zinc-200">
-                <p>This title is not available from the third-party streaming server.</p>
+                <p>This title is not available from third-party streaming servers right now.</p>
                 <button type="button" onClick={() => setShowPlayerModal(false)} className="mt-4 rounded-full border border-zinc-700 bg-black/70 px-4 py-1.5 text-xs font-semibold uppercase tracking-[0.24em] text-zinc-200 hover:border-amber-300 hover:text-amber-100">Close Player</button>
               </div>
             )}
