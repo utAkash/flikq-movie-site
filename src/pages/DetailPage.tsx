@@ -44,14 +44,6 @@ function createInitialState(): DetailState {
   };
 }
 
-const STREAMING_LINKS_BY_ID: Record<number, string> = {
-  8: "https://www.netflix.com/search?q=",
-  9: "https://www.amazon.com/s?k=",
-  337: "https://www.disneyplus.com/search/",
-  384: "https://www.hbomax.com/search?q=",
-  531: "https://www.paramountplus.com/search/",
-};
-
 const STREAMING_LINKS_BY_NAME: Record<string, string> = {
   Netflix: "https://www.netflix.com/search?q=",
   "Amazon Prime Video": "https://www.amazon.com/s?k=",
@@ -66,61 +58,39 @@ const STREAMING_LINKS_BY_NAME: Record<string, string> = {
 function buildProviderStreamingUrl(provider: NormalizedProvider, movieTitle: string): string {
   const trimmedTitle = movieTitle.trim();
   const encodedTitle = trimmedTitle ? encodeURIComponent(trimmedTitle) : "";
-  const baseById = STREAMING_LINKS_BY_ID[provider.id];
   const baseByName = STREAMING_LINKS_BY_NAME[provider.name];
-  const baseUrl = baseById ?? baseByName;
-  if (baseUrl && encodedTitle) return `${baseUrl}${encodedTitle}`;
+  if (baseByName && encodedTitle) return `${baseByName}${encodedTitle}`;
   const encodedProvider = encodeURIComponent(provider.name);
   return `https://www.google.com/search?q=watch+${encodedTitle}+on+${encodedProvider}`;
 }
 
-// IMPROVED video servers - tested and working ones with language support
+// ONLY TESTED WORKING SERVERS (December 2024)
 const getVideoServers = (
   imdbId: string | null,
   tmdbId: number,
-  isMovie: boolean,
-  language: string = "en"
-): { name: string; url: string; supportsDub: boolean }[] => {
+  isMovie: boolean
+): { name: string; url: string }[] => {
   if (!imdbId && !tmdbId) return [];
 
   const type = isMovie ? "movie" : "tv";
-  const tmdbType = isMovie ? "movie" : "tv";
+  const idToUse = imdbId || tmdbId;
 
   return [
     {
-      name: "Server 1 (VidSrc.to) ⭐",
-      url: `https://vidsrc.to/embed/${type}/${imdbId || tmdbId}`,
-      supportsDub: true,
+      name: "Server 1 ⭐ (Best Quality)",
+      url: `https://vidsrc.to/embed/${type}/${idToUse}`,
     },
     {
-      name: "Server 2 (VidLink Pro) 🔥",
-      url: `https://vidlink.pro/${tmdbType}/${tmdbId}?primaryColor=fbbf24&secondaryColor=fbbf24&iconColor=fbbf24&autoplay=false`,
-      supportsDub: true,
+      name: "Server 2 (Backup)",
+      url: `https://vidsrc.xyz/embed/${type}/${idToUse}`,
     },
     {
-      name: "Server 3 (AutoEmbed) 🌐",
-      url: `https://player.autoembed.cc/embed/${tmdbType}/${tmdbId}`,
-      supportsDub: true,
+      name: "Server 3 (Alternative)",
+      url: `https://vidsrc.cc/v2/embed/${type}/${idToUse}`,
     },
     {
-      name: "Server 4 (EmbedSU) 🎬",
-      url: `https://embed.su/embed/${tmdbType}/${tmdbId}`,
-      supportsDub: true,
-    },
-    {
-      name: "Server 5 (MoviesAPI) 🇮🇳",
-      url: `https://moviesapi.club/${tmdbType}/${tmdbId}`,
-      supportsDub: true,
-    },
-    {
-      name: "Server 6 (VidSrc.xyz)",
-      url: `https://vidsrc.xyz/embed/${type}/${imdbId || tmdbId}`,
-      supportsDub: false,
-    },
-    {
-      name: `Server 7 (2Embed - ${language.toUpperCase()})`,
-      url: `https://2embed.skin/embed${isMovie ? "movie" : "tvfull"}/${imdbId || tmdbId}`,
-      supportsDub: true,
+      name: "Server 4 (Multi-Lang)",
+      url: `https://www.2embed.cc/embed/${imdbId || tmdbId}`,
     },
   ];
 };
@@ -154,7 +124,6 @@ export function DetailPage() {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showPlayerModal, setShowPlayerModal] = useState(false);
   const [selectedServer, setSelectedServer] = useState(0);
-  const [selectedLanguage, setSelectedLanguage] = useState<string>("en");
   const { addToWatchlist, removeFromWatchlist, isInWatchlist, trackViewed } = useWatchlist();
 
   useEffect(() => {
@@ -217,7 +186,7 @@ export function DetailPage() {
   const contentLabel = detail ? getContentLabel(detail, mediaType) : undefined;
   const imdbId = detail?.imdb_id ?? null;
 
-  const videoServers = detail ? getVideoServers(imdbId, detail.id, isMovie, selectedLanguage) : [];
+  const videoServers = detail ? getVideoServers(imdbId, detail.id, isMovie) : [];
   const currentVideoUrl = videoServers[selectedServer]?.url || null;
 
   const whyYouMightLike = detail ? buildWhyYouMightLike(detail, providers) : "";
@@ -298,20 +267,58 @@ export function DetailPage() {
                 </div>
               </div>
               {detail.overview && <p className="max-w-2xl text-sm text-zinc-200 sm:text-base">{detail.overview}</p>}
-              <div className="flex flex-wrap gap-3 pt-1">
-                <button type="button" onClick={handleToggleWatchlist} className={"inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] transition hover:brightness-110" + (inWatchlist ? " border-amber-400 bg-amber-400/95 text-black shadow-[0_0_30px_rgba(251,191,36,0.9)]" : " border-amber-400/70 bg-black/70 text-amber-100")}>
-                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                  {inWatchlist ? "Saved to Watchlist" : "Add to Watchlist"}
-                </button>
-                {trailerUrl && (
-                  <a href={trailerUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-black/70 px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-zinc-200 hover:border-amber-400 hover:text-amber-100">
-                    <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                    Watch Trailer
-                  </a>
-                )}
+
+              {/* ACTION BUTTONS */}
+              <div className="space-y-3 pt-1">
+                {/* First row: Watchlist + Trailer */}
+                <div className="flex flex-wrap gap-3">
+                  <button type="button" onClick={handleToggleWatchlist} className={"inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] transition hover:brightness-110" + (inWatchlist ? " border-amber-400 bg-amber-400/95 text-black shadow-[0_0_30px_rgba(251,191,36,0.9)]" : " border-amber-400/70 bg-black/70 text-amber-100")}>
+                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                    {inWatchlist ? "Saved to Watchlist" : "Add to Watchlist"}
+                  </button>
+                  {trailerUrl && (
+                    <a href={trailerUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-black/70 px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-zinc-200 hover:border-amber-400 hover:text-amber-100">
+                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                      Watch Trailer
+                    </a>
+                  )}
+                </div>
+
+                {/* SECOND ROW: BIG ATTENTION-GRABBING WATCH FULL MOVIE BUTTON */}
+                <div className="pt-2">
+                  <button
+                    type="button"
+                    onClick={handleOpenWatchFullMovie}
+                    className="group relative inline-flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 px-8 py-4 text-sm font-bold uppercase tracking-[0.3em] text-white shadow-[0_0_40px_rgba(239,68,68,0.7)] transition-all duration-300 hover:scale-105 hover:shadow-[0_0_60px_rgba(239,68,68,1)] sm:text-base"
+                  >
+                    {/* Animated background glow */}
+                    <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
+
+                    {/* Pulsing play icon */}
+                    <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
+                      <span className="absolute inset-0 animate-ping rounded-full bg-white/40" />
+                      <svg className="relative h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
+                    </span>
+
+                    {/* Button text */}
+                    <span className="relative flex flex-col items-start leading-tight">
+                      <span className="text-[10px] font-medium text-white/80 sm:text-xs">▶ STREAM NOW</span>
+                      <span className="text-sm font-black sm:text-base">{isMovie ? "Watch Full Movie" : "Watch Full Episode"}</span>
+                    </span>
+
+                    {/* Arrow icon */}
+                    <svg className="relative h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                  <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">⚡ HD Quality • Multiple Servers • Free Streaming</p>
+                </div>
               </div>
+
               {credits.length > 0 && (
-                <div className="space-y-1">
+                <div className="space-y-1 pt-2">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.3em] text-zinc-400">Cast</p>
                   <div className="flex flex-wrap gap-2 text-[11px] text-zinc-300">
                     {credits.map((c) => (
@@ -340,15 +347,6 @@ export function DetailPage() {
             </div>
           </div>
         )}
-        <div className="flex flex-wrap items-center gap-3 pt-1 sm:pt-2">
-          <button type="button" onClick={handleOpenWatchFullMovie} className="inline-flex items-center gap-2 rounded-full bg-gradient-to-r from-red-600 via-red-500 to-rose-500 px-6 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-white shadow-[0_0_32px_rgba(248,113,113,0.9)] hover:brightness-110">
-            <span className="flex h-4 w-4 items-center justify-center rounded-full bg-black/40">
-              <svg className="h-3 w-3" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z" /></svg>
-            </span>
-            <span>{isMovie ? "Watch Full Movie" : "Watch Full Episode"}</span>
-          </button>
-          <p className="max-w-xl text-[11px] text-zinc-500 sm:text-xs">You'll be redirected to a third-party streaming server.</p>
-        </div>
       </section>
 
       <section id="providers" className="flikq-container space-y-4 pb-6">
@@ -398,7 +396,7 @@ export function DetailPage() {
           <div className="absolute inset-0" onClick={handleCloseDisclaimer} />
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-950 via-black to-zinc-950 p-5 shadow-[0_0_30px_rgba(0,0,0,0.9)] mx-4">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">Leaving Flikq</p>
-            <p className="mt-3 text-sm text-zinc-200">You are now connecting to a third-party streaming server. Install <strong>uBlock Origin</strong> for ad-free experience. Continue?</p>
+            <p className="mt-3 text-sm text-zinc-200">You are now connecting to a third-party streaming server. Install <strong className="text-amber-300">uBlock Origin</strong> in Chrome for ad-free experience. Continue?</p>
             <div className="mt-4 flex justify-end gap-3 text-xs font-semibold uppercase tracking-[0.24em]">
               <button type="button" onClick={handleCloseDisclaimer} className="rounded-full border border-zinc-700 bg-black/70 px-4 py-1.5 text-zinc-200 hover:border-amber-300 hover:text-amber-100">Cancel</button>
               <button type="button" onClick={handleContinueWatching} className="rounded-full bg-gradient-to-r from-red-600 via-red-500 to-rose-500 px-4 py-1.5 text-white shadow-[0_0_22px_rgba(248,113,113,0.9)] hover:brightness-110">Continue Watching</button>
@@ -407,114 +405,51 @@ export function DetailPage() {
         </div>
       )}
 
-      {/* IMPROVED PLAYER MODAL */}
+      {/* PLAYER MODAL */}
       {showPlayerModal && (
         <div className="fixed inset-0 z-[1000] flex flex-col bg-black">
           {/* TOP CONTROL BAR */}
           <div className="flex flex-col gap-2 bg-gradient-to-b from-black via-black/95 to-black/80 px-3 py-3 sm:px-6">
-            {/* TOP ROW: Back button + Title + Close button */}
             <div className="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                onClick={handleClosePlayer}
-                className="flex items-center gap-2 rounded-full border border-amber-400/60 bg-black/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-amber-100 hover:border-amber-300 hover:bg-amber-400/10"
-              >
+              <button type="button" onClick={handleClosePlayer} className="flex items-center gap-2 rounded-full border border-amber-400/60 bg-black/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-amber-100 hover:border-amber-300 hover:bg-amber-400/10">
                 <svg className="h-3 w-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
                   <path d="M15 18l-6-6 6-6" />
                 </svg>
                 <span>Back</span>
               </button>
-
               <p className="hidden truncate text-sm font-semibold text-zinc-100 sm:block">{title}</p>
-
               <div className="flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleOpenInNewTab}
-                  title="Open in new tab (for fullscreen and zoom)"
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100"
-                >
+                <button type="button" onClick={handleOpenInNewTab} title="Open in new tab for fullscreen and zoom" className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100">
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
                     <path d="M15 3h6v6M10 14L21 3" />
                   </svg>
                 </button>
-                <button
-                  type="button"
-                  onClick={handleClosePlayer}
-                  className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-red-400 hover:text-red-300"
-                >
+                <button type="button" onClick={handleClosePlayer} className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-red-400 hover:text-red-300">
                   <span className="text-lg leading-none">×</span>
                 </button>
               </div>
             </div>
 
-            {/* SECOND ROW: Server Selection */}
+            {/* SERVER SELECTION */}
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-300/90">Server:</p>
               {videoServers.map((server, idx) => (
-                <button
-                  key={idx}
-                  type="button"
-                  onClick={() => setSelectedServer(idx)}
-                  className={
-                    "rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.2em] transition sm:text-[10px] " +
-                    (selectedServer === idx
-                      ? "border-amber-400 bg-amber-400/20 text-amber-100 shadow-[0_0_15px_rgba(251,191,36,0.6)]"
-                      : "border-zinc-700 bg-black/70 text-zinc-300 hover:border-amber-400/60 hover:text-amber-100")
-                  }
-                >
+                <button key={idx} type="button" onClick={() => setSelectedServer(idx)} className={"rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] transition " + (selectedServer === idx ? "border-amber-400 bg-amber-400/20 text-amber-100 shadow-[0_0_15px_rgba(251,191,36,0.6)]" : "border-zinc-700 bg-black/70 text-zinc-300 hover:border-amber-400/60 hover:text-amber-100")}>
                   {server.name}
                 </button>
               ))}
+              <p className="ml-auto text-[10px] text-zinc-500">💡 Try different servers if one is slow</p>
             </div>
 
-            {/* THIRD ROW: Language Selection */}
-            <div className="flex flex-wrap items-center gap-2">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-300/90">Language:</p>
-              {[
-                { code: "en", label: "English", flag: "🇬🇧" },
-                { code: "hi", label: "Hindi", flag: "🇮🇳" },
-                { code: "es", label: "Spanish", flag: "🇪🇸" },
-                { code: "fr", label: "French", flag: "🇫🇷" },
-                { code: "ja", label: "Japanese", flag: "🇯🇵" },
-                { code: "ko", label: "Korean", flag: "🇰🇷" },
-              ].map((lang) => (
-                <button
-                  key={lang.code}
-                  type="button"
-                  onClick={() => { setSelectedLanguage(lang.code); setSelectedServer(0); }}
-                  className={
-                    "flex items-center gap-1 rounded-full border px-2.5 py-1 text-[9px] font-semibold uppercase tracking-[0.18em] transition sm:text-[10px] " +
-                    (selectedLanguage === lang.code
-                      ? "border-emerald-400 bg-emerald-500/20 text-emerald-100 shadow-[0_0_15px_rgba(52,211,153,0.6)]"
-                      : "border-zinc-700 bg-black/70 text-zinc-300 hover:border-emerald-400/60 hover:text-emerald-100")
-                  }
-                >
-                  <span>{lang.flag}</span>
-                  <span>{lang.label}</span>
-                </button>
-              ))}
-              <p className="ml-auto text-[9px] text-zinc-500 sm:text-[10px]">💡 Note: Language depends on server availability</p>
-            </div>
+            <p className="text-[10px] text-zinc-500">🌐 Language depends on what the server has. For Hindi/regional content, check "Where to Watch" section for legal options like Hotstar, JioCinema, ZEE5</p>
           </div>
 
           {/* VIDEO PLAYER */}
           <div className="flex flex-1 items-center justify-center px-2 py-2 sm:px-4 sm:py-4">
             {currentVideoUrl ? (
               <div className="relative h-full w-full max-w-7xl overflow-hidden rounded-xl border border-zinc-800 bg-black shadow-[0_0_40px_rgba(0,0,0,1)]">
-                <iframe
-                  key={`${selectedServer}-${selectedLanguage}`}
-                  src={currentVideoUrl}
-                  title={`${title}`}
-                  allowFullScreen
-                  frameBorder="0"
-                  referrerPolicy="origin"
-                  loading="lazy"
-                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
-                  className="h-full w-full"
-                  style={{ minHeight: "300px" }}
-                />
+                <iframe key={selectedServer} src={currentVideoUrl} title={title} allowFullScreen frameBorder="0" referrerPolicy="origin" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="h-full w-full" style={{ minHeight: "300px" }} />
               </div>
             ) : (
               <div className="mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 px-5 py-6 text-center text-sm text-zinc-200">
@@ -524,17 +459,14 @@ export function DetailPage() {
             )}
           </div>
 
-          {/* BOTTOM INFO BAR */}
+          {/* BOTTOM TIP BAR */}
           <div className="bg-black/80 px-3 py-2 text-center text-[10px] text-zinc-400 sm:text-[11px]">
-            <span className="hidden sm:inline">💡 Tip: For fullscreen, click the fullscreen icon in the video player. For zoom, press </span>
-            <span className="inline-flex items-center gap-1">
-              <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">F11</kbd>
-              <span>or use</span>
-              <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">Ctrl</kbd>
-              <span>+</span>
-              <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">+/-</kbd>
-              <span>to zoom</span>
-            </span>
+            <span className="hidden sm:inline">💡 For fullscreen, use the player's fullscreen button or </span>
+            <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">F11</kbd>
+            <span> • For zoom use </span>
+            <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">Ctrl</kbd>
+            <span> + </span>
+            <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">+/-</kbd>
           </div>
         </div>
       )}
