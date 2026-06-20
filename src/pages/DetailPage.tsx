@@ -44,6 +44,65 @@ function createInitialState(): DetailState {
   };
 }
 
+// ✅ DETECT HINDI/BOLLYWOOD CONTENT
+function isHindiContent(detail: TmdbDetail | null): boolean {
+  if (!detail) return false;
+  
+  // Check original language
+  if (detail.original_language === "hi") return true;
+  
+  // Check origin country (India)
+  if (detail.origin_country && Array.isArray(detail.origin_country)) {
+    if (detail.origin_country.includes("IN")) return true;
+  }
+  
+  return false;
+}
+
+// 🇮🇳 INDIAN STREAMING PLATFORMS WITH SEARCH LINKS
+const INDIAN_PLATFORMS = [
+  {
+    name: "JioCinema",
+    tagline: "⭐ FREE - Best for Bollywood",
+    color: "from-purple-600 via-pink-600 to-red-500",
+    glow: "shadow-[0_0_25px_rgba(236,72,153,0.6)]",
+    urlBuilder: (title: string) => `https://www.jiocinema.com/search/${encodeURIComponent(title)}`,
+    isFree: true,
+  },
+  {
+    name: "Disney+ Hotstar",
+    tagline: "Premium Hindi Content",
+    color: "from-blue-600 via-blue-700 to-indigo-700",
+    glow: "shadow-[0_0_25px_rgba(59,130,246,0.6)]",
+    urlBuilder: (title: string) => `https://www.hotstar.com/in/search?q=${encodeURIComponent(title)}`,
+    isFree: false,
+  },
+  {
+    name: "ZEE5",
+    tagline: "Bollywood + Regional",
+    color: "from-violet-600 via-purple-600 to-purple-700",
+    glow: "shadow-[0_0_25px_rgba(139,92,246,0.6)]",
+    urlBuilder: (title: string) => `https://www.zee5.com/search?q=${encodeURIComponent(title)}`,
+    isFree: false,
+  },
+  {
+    name: "SonyLIV",
+    tagline: "Sony Originals & Movies",
+    color: "from-orange-500 via-red-500 to-pink-600",
+    glow: "shadow-[0_0_25px_rgba(249,115,22,0.6)]",
+    urlBuilder: (title: string) => `https://www.sonyliv.com/search?searchTerm=${encodeURIComponent(title)}`,
+    isFree: false,
+  },
+  {
+    name: "MX Player",
+    tagline: "⭐ FREE - Hindi Movies",
+    color: "from-cyan-500 via-blue-500 to-blue-700",
+    glow: "shadow-[0_0_25px_rgba(6,182,212,0.6)]",
+    urlBuilder: (title: string) => `https://www.mxplayer.in/search?q=${encodeURIComponent(title)}`,
+    isFree: true,
+  },
+];
+
 const STREAMING_LINKS_BY_NAME: Record<string, string> = {
   Netflix: "https://www.netflix.com/search?q=",
   "Amazon Prime Video": "https://www.amazon.com/s?k=",
@@ -64,7 +123,7 @@ function buildProviderStreamingUrl(provider: NormalizedProvider, movieTitle: str
   return `https://www.google.com/search?q=watch+${encodedTitle}+on+${encodedProvider}`;
 }
 
-// ONLY TESTED WORKING SERVERS (December 2024)
+// ONLY TESTED WORKING SERVERS
 const getVideoServers = (
   imdbId: string | null,
   tmdbId: number,
@@ -185,6 +244,7 @@ export function DetailPage() {
   const poster = detail ? getPosterUrl(detail.poster_path, "w500") : undefined;
   const contentLabel = detail ? getContentLabel(detail, mediaType) : undefined;
   const imdbId = detail?.imdb_id ?? null;
+  const isHindi = isHindiContent(detail);
 
   const videoServers = detail ? getVideoServers(imdbId, detail.id, isMovie) : [];
   const currentVideoUrl = videoServers[selectedServer]?.url || null;
@@ -213,6 +273,16 @@ export function DetailPage() {
     if (currentVideoUrl) window.open(currentVideoUrl, "_blank", "noopener,noreferrer");
   };
 
+  const handleIndianPlatformClick = (platform: typeof INDIAN_PLATFORMS[0]) => {
+    const url = platform.urlBuilder(title);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleHindiDubSearch = () => {
+    const searchQuery = encodeURIComponent(`${title} hindi dubbed full movie`);
+    window.open(`https://www.youtube.com/results?search_query=${searchQuery}`, "_blank", "noopener,noreferrer");
+  };
+
   if (!id || Number.isNaN(id)) return <div className="flikq-container py-10 text-sm text-red-400">Invalid title id.</div>;
 
   if (loading && !detail) {
@@ -237,6 +307,8 @@ export function DetailPage() {
           <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round"><path d="M15 18l-6-6 6-6" /></svg>
         </button>
       </div>
+      
+      {/* HERO SECTION */}
       <section className="relative mb-6">
         <div className="absolute inset-0 overflow-hidden">
           {backdrop && <img src={backdrop} alt={title} loading="lazy" className="h-full w-full object-cover opacity-40" />}
@@ -261,6 +333,7 @@ export function DetailPage() {
                   {genres.length > 0 && <span>• {genres.join(" • ")}</span>}
                   {rating && <span>• ★ {rating}</span>}
                   {detail.original_language && <span>• {detail.original_language.toUpperCase()}</span>}
+                  {isHindi && <span className="rounded-full bg-orange-500/80 px-2 py-0.5 text-[11px] font-bold">🇮🇳 HINDI</span>}
                   {isAnime(detail) && <span className="rounded-full bg-indigo-500/80 px-2 py-0.5 text-[11px]">Anime</span>}
                   {isKDrama(detail) && <span className="rounded-full bg-emerald-500/80 px-2 py-0.5 text-[11px]">K-Drama</span>}
                   {isCDrama(detail) && <span className="rounded-full bg-sky-500/80 px-2 py-0.5 text-[11px]">C-Drama</span>}
@@ -268,53 +341,101 @@ export function DetailPage() {
               </div>
               {detail.overview && <p className="max-w-2xl text-sm text-zinc-200 sm:text-base">{detail.overview}</p>}
 
-              {/* ACTION BUTTONS */}
-              <div className="space-y-3 pt-1">
-                {/* First row: Watchlist + Trailer */}
-                <div className="flex flex-wrap gap-3">
-                  <button type="button" onClick={handleToggleWatchlist} className={"inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] transition hover:brightness-110" + (inWatchlist ? " border-amber-400 bg-amber-400/95 text-black shadow-[0_0_30px_rgba(251,191,36,0.9)]" : " border-amber-400/70 bg-black/70 text-amber-100")}>
-                    <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
-                    {inWatchlist ? "Saved to Watchlist" : "Add to Watchlist"}
-                  </button>
-                  {trailerUrl && (
-                    <a href={trailerUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-black/70 px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-zinc-200 hover:border-amber-400 hover:text-amber-100">
-                      <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
-                      Watch Trailer
-                    </a>
-                  )}
+              {/* ACTION BUTTONS - First Row */}
+              <div className="flex flex-wrap gap-3 pt-1">
+                <button type="button" onClick={handleToggleWatchlist} className={"inline-flex items-center gap-2 rounded-full border px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] transition hover:brightness-110" + (inWatchlist ? " border-amber-400 bg-amber-400/95 text-black shadow-[0_0_30px_rgba(251,191,36,0.9)]" : " border-amber-400/70 bg-black/70 text-amber-100")}>
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                  {inWatchlist ? "Saved to Watchlist" : "Add to Watchlist"}
+                </button>
+                {trailerUrl && (
+                  <a href={trailerUrl.replace("/embed/", "/watch?v=")} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full border border-zinc-700 bg-black/70 px-5 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-zinc-200 hover:border-amber-400 hover:text-amber-100">
+                    <span className="h-1.5 w-1.5 rounded-full bg-red-500" />
+                    Watch Trailer
+                  </a>
+                )}
+              </div>
+
+              {/* 🇮🇳 HINDI/BOLLYWOOD BANNER - ONLY FOR HINDI CONTENT */}
+              {isHindi && (
+                <div className="mt-4 overflow-hidden rounded-2xl border-2 border-orange-400/60 bg-gradient-to-br from-orange-950/80 via-red-950/60 to-amber-950/80 p-4 shadow-[0_0_40px_rgba(249,115,22,0.4)] sm:p-5">
+                  <div className="mb-3 flex items-center gap-3">
+                    <span className="text-3xl">🇮🇳</span>
+                    <div>
+                      <p className="text-sm font-black uppercase tracking-[0.2em] text-orange-300 sm:text-base">
+                        BOLLYWOOD / HINDI CONTENT DETECTED
+                      </p>
+                      <p className="text-[11px] text-orange-200/80 sm:text-xs">
+                        Watch in HD with <strong className="text-orange-300">PERFECT Hindi audio</strong> on legal platforms below:
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-5">
+                    {INDIAN_PLATFORMS.map((platform) => (
+                      <button
+                        key={platform.name}
+                        type="button"
+                        onClick={() => handleIndianPlatformClick(platform)}
+                        className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${platform.color} px-3 py-3 text-left transition-all duration-300 hover:scale-105 ${platform.glow}`}
+                      >
+                        <div className="relative">
+                          <p className="text-xs font-black uppercase tracking-wide text-white sm:text-sm">
+                            {platform.name}
+                          </p>
+                          <p className="mt-0.5 text-[9px] text-white/90 sm:text-[10px]">
+                            {platform.tagline}
+                          </p>
+                          {platform.isFree && (
+                            <span className="absolute right-0 top-0 rounded-full bg-yellow-400 px-1.5 py-0.5 text-[8px] font-black text-black">
+                              FREE
+                            </span>
+                          )}
+                        </div>
+                      </button>
+                    ))}
+                  </div>
+                  <p className="mt-3 text-[10px] text-orange-200/70 sm:text-[11px]">
+                    ✨ <strong>Recommended:</strong> Use these platforms for guaranteed Hindi audio and best quality
+                  </p>
                 </div>
+              )}
 
-                {/* SECOND ROW: BIG ATTENTION-GRABBING WATCH FULL MOVIE BUTTON */}
-                <div className="pt-2">
-                  <button
-                    type="button"
-                    onClick={handleOpenWatchFullMovie}
-                    className="group relative inline-flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 px-8 py-4 text-sm font-bold uppercase tracking-[0.3em] text-white shadow-[0_0_40px_rgba(239,68,68,0.7)] transition-all duration-300 hover:scale-105 hover:shadow-[0_0_60px_rgba(239,68,68,1)] sm:text-base"
-                  >
-                    {/* Animated background glow */}
-                    <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
+              {/* BIG ATTENTION-GRABBING WATCH FULL MOVIE/EPISODE BUTTON */}
+              <div className="pt-3">
+                <button
+                  type="button"
+                  onClick={handleOpenWatchFullMovie}
+                  className="group relative inline-flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 px-8 py-4 text-sm font-bold uppercase tracking-[0.3em] text-white shadow-[0_0_40px_rgba(239,68,68,0.7)] transition-all duration-300 hover:scale-105 hover:shadow-[0_0_60px_rgba(239,68,68,1)] sm:text-base"
+                >
+                  {/* Animated shine */}
+                  <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
 
-                    {/* Pulsing play icon */}
-                    <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
-                      <span className="absolute inset-0 animate-ping rounded-full bg-white/40" />
-                      <svg className="relative h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="currentColor">
-                        <path d="M8 5v14l11-7z" />
-                      </svg>
-                    </span>
-
-                    {/* Button text */}
-                    <span className="relative flex flex-col items-start leading-tight">
-                      <span className="text-[10px] font-medium text-white/80 sm:text-xs">▶ STREAM NOW</span>
-                      <span className="text-sm font-black sm:text-base">{isMovie ? "Watch Full Movie" : "Watch Full Episode"}</span>
-                    </span>
-
-                    {/* Arrow icon */}
-                    <svg className="relative h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M5 12h14M12 5l7 7-7 7" />
+                  {/* Pulsing play icon */}
+                  <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
+                    <span className="absolute inset-0 animate-ping rounded-full bg-white/40" />
+                    <svg className="relative h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="currentColor">
+                      <path d="M8 5v14l11-7z" />
                     </svg>
-                  </button>
-                  <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">⚡ HD Quality • Multiple Servers • Free Streaming</p>
-                </div>
+                  </span>
+
+                  {/* Two-line text */}
+                  <span className="relative flex flex-col items-start leading-tight">
+                    <span className="text-[10px] font-medium text-white/80 sm:text-xs">▶ STREAM NOW</span>
+                    <span className="text-sm font-black sm:text-base">{isMovie ? "Watch Full Movie" : "Watch Full Episode"}</span>
+                  </span>
+
+                  {/* Arrow icon */}
+                  <svg className="relative h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M5 12h14M12 5l7 7-7 7" />
+                  </svg>
+                </button>
+                <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">
+                  ⚡ HD Quality • Multiple Servers • Free Streaming
+                  {!isHindi && (
+                    <span className="ml-2 text-amber-400/70">
+                      • <button onClick={handleHindiDubSearch} className="underline hover:text-amber-300">Looking for Hindi dub? Search YouTube</button>
+                    </span>
+                  )}
+                </p>
               </div>
 
               {credits.length > 0 && (
@@ -396,7 +517,17 @@ export function DetailPage() {
           <div className="absolute inset-0" onClick={handleCloseDisclaimer} />
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-950 via-black to-zinc-950 p-5 shadow-[0_0_30px_rgba(0,0,0,0.9)] mx-4">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">Leaving Flikq</p>
-            <p className="mt-3 text-sm text-zinc-200">You are now connecting to a third-party streaming server. Install <strong className="text-amber-300">uBlock Origin</strong> in Chrome for ad-free experience. Continue?</p>
+            <p className="mt-3 text-sm text-zinc-200">
+              You are now connecting to a third-party streaming server. Install <strong className="text-amber-300">uBlock Origin</strong> in Chrome for ad-free experience.
+            </p>
+            {isHindi && (
+              <div className="mt-3 rounded-lg border border-orange-400/40 bg-orange-950/40 p-3">
+                <p className="text-xs text-orange-200">
+                  🇮🇳 <strong>Hindi Content Notice:</strong> Third-party servers may not have Hindi audio. For guaranteed Hindi, use <strong>JioCinema, Hotstar, or ZEE5</strong> shown above.
+                </p>
+              </div>
+            )}
+            <p className="mt-3 text-xs text-zinc-400">Continue?</p>
             <div className="mt-4 flex justify-end gap-3 text-xs font-semibold uppercase tracking-[0.24em]">
               <button type="button" onClick={handleCloseDisclaimer} className="rounded-full border border-zinc-700 bg-black/70 px-4 py-1.5 text-zinc-200 hover:border-amber-300 hover:text-amber-100">Cancel</button>
               <button type="button" onClick={handleContinueWatching} className="rounded-full bg-gradient-to-r from-red-600 via-red-500 to-rose-500 px-4 py-1.5 text-white shadow-[0_0_22px_rgba(248,113,113,0.9)] hover:brightness-110">Continue Watching</button>
@@ -408,7 +539,6 @@ export function DetailPage() {
       {/* PLAYER MODAL */}
       {showPlayerModal && (
         <div className="fixed inset-0 z-[1000] flex flex-col bg-black">
-          {/* TOP CONTROL BAR */}
           <div className="flex flex-col gap-2 bg-gradient-to-b from-black via-black/95 to-black/80 px-3 py-3 sm:px-6">
             <div className="flex items-center justify-between gap-3">
               <button type="button" onClick={handleClosePlayer} className="flex items-center gap-2 rounded-full border border-amber-400/60 bg-black/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.22em] text-amber-100 hover:border-amber-300 hover:bg-amber-400/10">
@@ -442,7 +572,16 @@ export function DetailPage() {
               <p className="ml-auto text-[10px] text-zinc-500">💡 Try different servers if one is slow</p>
             </div>
 
-            <p className="text-[10px] text-zinc-500">🌐 Language depends on what the server has. For Hindi/regional content, check "Where to Watch" section for legal options like Hotstar, JioCinema, ZEE5</p>
+            {/* HINDI NOTICE IN PLAYER */}
+            {isHindi && (
+              <div className="rounded-lg border border-orange-400/40 bg-orange-950/40 px-3 py-2">
+                <p className="text-[10px] text-orange-200 sm:text-[11px]">
+                  🇮🇳 <strong>For guaranteed Hindi audio:</strong> Close this player and use the <strong>JioCinema, Hotstar, ZEE5</strong> buttons from the previous page.
+                </p>
+              </div>
+            )}
+
+            <p className="text-[10px] text-zinc-500">🌐 Language depends on server availability</p>
           </div>
 
           {/* VIDEO PLAYER */}
