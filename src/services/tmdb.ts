@@ -297,6 +297,54 @@ export async function fetchSimilar(id: number, mediaType: MediaType): Promise<Tm
   });
 }
 
+export interface TmdbEpisode {
+  id: number;
+  name: string;
+  overview: string;
+  air_date: string;
+  episode_number: number;
+  season_number: number;
+  still_path: string | null;
+  runtime: number | null;
+  vote_average: number;
+}
+
+export interface TmdbSeason {
+  id: number;
+  name: string;
+  overview: string;
+  poster_path: string | null;
+  season_number: number;
+  episode_count: number;
+  air_date: string;
+}
+
+export interface TmdbSeasonDetail {
+  id: number;
+  name: string;
+  overview: string;
+  poster_path: string | null;
+  season_number: number;
+  episodes: TmdbEpisode[];
+}
+
+export interface TmdbTvDetail extends TmdbDetail {
+  seasons?: TmdbSeason[];
+}
+
+export async function fetchSeasonDetails(
+  tvId: number,
+  seasonNumber: number
+): Promise<TmdbSeasonDetail> {
+  return tmdbFetch<TmdbSeasonDetail>(`tv/${tvId}/season/${seasonNumber}`, undefined, {
+    cacheKey: `season:${tvId}:${seasonNumber}`,
+  });
+}
+
+export function getStillUrl(path?: string | null, size: "w185" | "w300" | "original" = "w300") {
+  if (!path) return undefined;
+  return `${TMDB_IMAGE_BASE_URL}/${size}${path}`;
+}
 export async function fetchWatchProviders(id: number, mediaType: MediaType): Promise<TmdbWatchProvidersResponse> {
   return tmdbFetch<TmdbWatchProvidersResponse>(`${mediaType}/${id}/watch/providers`, undefined, {
     cacheKey: `providers:${mediaType}:${id}`,
