@@ -27,7 +27,11 @@ export function TitleCard({ item, fallbackMediaType = "movie", priority }: Title
   const year = getYear(item);
   const rating = item.vote_average ? Math.round(item.vote_average * 10) / 10 : undefined;
   const genres = mapGenres(item.genre_ids).slice(0, 3);
-  const posterUrl = getPosterUrl(item.poster_path, "w342") ?? getBackdropUrl(item.backdrop_path, "w300");
+  // Handle both TMDB paths and full Jikan URLs
+const isFullUrl = item.poster_path?.startsWith("http") || item.backdrop_path?.startsWith("http");
+const posterUrl = isFullUrl 
+  ? (item.poster_path || item.backdrop_path)
+  : (getPosterUrl(item.poster_path, "w342") ?? getBackdropUrl(item.backdrop_path, "w300"));
   const contentLabel = getContentLabel(item, mediaType);
   const inWatchlist = isInWatchlist(item.id, mediaType);
 
