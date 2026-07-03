@@ -77,6 +77,67 @@ export interface JikanAnime {
   genres?: JikanGenre[];
   themes?: JikanGenre[];
   studios?: JikanStudio[];
+  producers?: JikanStudio[];
+  licensors?: JikanStudio[];
+  demographics?: JikanGenre[];
+  broadcast?: {
+    day?: string;
+    time?: string;
+    timezone?: string;
+    string?: string;
+  };
+}
+
+export interface JikanCharacter {
+  character: {
+    mal_id: number;
+    url: string;
+    images: JikanImage;
+    name: string;
+  };
+  role: string;
+  voice_actors?: {
+    person: {
+      mal_id: number;
+      url: string;
+      images: JikanImage;
+      name: string;
+    };
+    language: string;
+  }[];
+}
+
+export interface JikanEpisode {
+  mal_id: number;
+  url: string;
+  title: string;
+  title_japanese?: string;
+  title_romanji?: string;
+  aired?: string;
+  score?: number;
+  filler?: boolean;
+  recap?: boolean;
+  forum_url?: string;
+}
+
+export interface JikanRelation {
+  relation: string;
+  entry: {
+    mal_id: number;
+    type: string;
+    name: string;
+    url: string;
+  }[];
+}
+
+export interface JikanRecommendation {
+  entry: {
+    mal_id: number;
+    url: string;
+    images: JikanImage;
+    title: string;
+  };
+  votes: number;
 }
 
 export interface JikanPagination {
@@ -95,12 +156,10 @@ export interface JikanResponse<T> {
   pagination?: JikanPagination;
 }
 
-// Cache to avoid rate limiting (Jikan has rate limits)
 const cache = new Map<string, unknown>();
 
-// Rate limiter helper (Jikan: 3 requests per second)
 let lastRequestTime = 0;
-const MIN_REQUEST_INTERVAL = 400; // 400ms between requests
+const MIN_REQUEST_INTERVAL = 400;
 
 async function jikanFetch<T>(endpoint: string, useCache: boolean = true): Promise<T> {
   const cacheKey = endpoint;
@@ -109,7 +168,6 @@ async function jikanFetch<T>(endpoint: string, useCache: boolean = true): Promis
     return cache.get(cacheKey) as T;
   }
 
-  // Simple rate limiting
   const now = Date.now();
   const timeSinceLastRequest = now - lastRequestTime;
   if (timeSinceLastRequest < MIN_REQUEST_INTERVAL) {
@@ -176,6 +234,26 @@ export async function getAnimeDetails(malId: number): Promise<JikanResponse<Jika
   return jikanFetch<JikanResponse<JikanAnime>>(`/anime/${malId}/full`);
 }
 
+// Get anime characters
+export async function getAnimeCharacters(malId: number): Promise<JikanResponse<JikanCharacter[]>> {
+  return jikanFetch<JikanResponse<JikanCharacter[]>>(`/anime/${malId}/characters`);
+}
+
+// Get anime episodes list
+export async function getAnimeEpisodes(malId: number, page: number = 1): Promise<JikanResponse<JikanEpisode[]>> {
+  return jikanFetch<JikanResponse<JikanEpisode[]>>(`/anime/${malId}/episodes?page=${page}`);
+}
+
+// Get related anime
+export async function getAnimeRelations(malId: number): Promise<JikanResponse<JikanRelation[]>> {
+  return jikanFetch<JikanResponse<JikanRelation[]>>(`/anime/${malId}/relations`);
+}
+
+// Get anime recommendations
+export async function getAnimeRecommendations(malId: number): Promise<JikanResponse<JikanRecommendation[]>> {
+  return jikanFetch<JikanResponse<JikanRecommendation[]>>(`/anime/${malId}/recommendations`);
+}
+
 // Common anime genres
 export const ANIME_GENRES = {
   ACTION: 1,
@@ -204,7 +282,6 @@ export const ANIME_GENRES = {
   VAMPIRE: 32,
   MAGIC: 16,
   HAREM: 35,
-  ECCHI: 9, // Note: Might contain mature content
   SHOUNEN: 27,
   SHOUJO: 25,
   SEINEN: 42,
@@ -237,9 +314,8 @@ export function getAnimeYear(anime: JikanAnime): string | undefined {
   return undefined;
 }
 
-// Convert Jikan anime to TMDB-like format for compatibility
 export interface AnimeAsTmdbTitle {
-  id: number; // MAL ID
+  id: number;
   media_type: "tv" | "movie";
   title: string;
   name?: string;
@@ -254,7 +330,6 @@ export interface AnimeAsTmdbTitle {
   genre_ids?: number[];
   original_language?: string;
   origin_country?: string[];
-  // Jikan-specific
   isAnime: true;
   malId: number;
   animeType?: string;
@@ -273,8 +348,8 @@ export function convertJikanToTmdb(anime: JikanAnime): AnimeAsTmdbTitle {
     title: getAnimeTitle(anime),
     name: getAnimeTitle(anime),
     overview: anime.synopsis || "",
-    poster_path: posterUrl, // Full URL, not path
-    backdrop_path: posterUrl, // Same as poster for anime
+    poster_path: posterUrl,
+    backdrop_path: posterUrl,
     vote_average: anime.score || 0,
     vote_count: anime.scored_by || 0,
     popularity: anime.popularity || 0,
