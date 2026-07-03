@@ -117,7 +117,7 @@ export function AnimePage() {
         </p>
       </section>
 
-      <section className="space-y-5 pb-6">
+           <section className="space-y-5 pb-6">
         <HorizontalRail
           title="🏆 Top Rated Anime"
           subtitle="The highest-rated anime of all time from the MyAnimeList community."
@@ -151,22 +151,6 @@ export function AnimePage() {
           fallbackMediaType="movie"
         />
         <HorizontalRail
-          title="⚔️ Action & Battle"
-          subtitle="Epic battles, martial arts, and non-stop action."
-          items={action.items}
-          loading={action.loading}
-          error={action.error}
-          fallbackMediaType="tv"
-        />
-        <HorizontalRail
-          title="🔥 Shounen Legends"
-          subtitle="Iconic shounen anime - power-ups, friendship, and epic quests."
-          items={shounen.items}
-          loading={shounen.loading}
-          error={shounen.error}
-          fallbackMediaType="tv"
-        />
-        <HorizontalRail
           title="💖 Romance & Drama"
           subtitle="Heart-touching love stories and emotional journeys."
           items={romance.items}
@@ -175,11 +159,11 @@ export function AnimePage() {
           fallbackMediaType="tv"
         />
         <HorizontalRail
-          title="🌟 Fantasy Worlds"
-          subtitle="Magical adventures in extraordinary worlds."
-          items={fantasy.items}
-          loading={fantasy.loading}
-          error={fantasy.error}
+          title="⚔️ Action & Battle"
+          subtitle="Epic battles, martial arts, and non-stop action."
+          items={action.items}
+          loading={action.loading}
+          error={action.error}
           fallbackMediaType="tv"
         />
         <HorizontalRail
@@ -188,6 +172,14 @@ export function AnimePage() {
           items={isekai.items}
           loading={isekai.loading}
           error={isekai.error}
+          fallbackMediaType="tv"
+        />
+        <HorizontalRail
+          title="🌟 Fantasy Worlds"
+          subtitle="Magical adventures in extraordinary worlds."
+          items={fantasy.items}
+          loading={fantasy.loading}
+          error={fantasy.error}
           fallbackMediaType="tv"
         />
         <HorizontalRail
@@ -204,6 +196,14 @@ export function AnimePage() {
           items={horror.items}
           loading={horror.loading}
           error={horror.error}
+          fallbackMediaType="tv"
+        />
+        <HorizontalRail
+          title="🔥 Shounen Legends"
+          subtitle="Iconic shounen anime - power-ups, friendship, and epic quests."
+          items={shounen.items}
+          loading={shounen.loading}
+          error={shounen.error}
           fallbackMediaType="tv"
         />
       </section>
