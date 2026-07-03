@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { cn } from "@/utils/cn";
+import { useLanguage, LANGUAGE_OPTIONS } from "@/context/LanguageContext";
 
 interface NavbarProps {
   onOpenSearch: () => void;
@@ -17,6 +18,9 @@ const navItems = [
 export function Navbar({ onOpenSearch }: NavbarProps) {
   const location = useLocation();
   const [open, setOpen] = useState(false);
+  const [langOpen, setLangOpen] = useState(false);
+  const { preferredLanguage, setPreferredLanguage } = useLanguage();
+  const currentLang = LANGUAGE_OPTIONS.find(l => l.code === preferredLanguage) || LANGUAGE_OPTIONS[0];
 
   const isActive = (path: string) => {
     if (path === "/") return location.pathname === "/";
@@ -53,6 +57,7 @@ export function Navbar({ onOpenSearch }: NavbarProps) {
           </div>
         </Link>
 
+        {/* Desktop nav */}
         <div className="hidden items-center gap-6 text-sm font-medium text-zinc-300 md:flex">
           {navItems.map((item) => (
             <Link
@@ -68,6 +73,63 @@ export function Navbar({ onOpenSearch }: NavbarProps) {
               {item.label}
             </Link>
           ))}
+
+          {/* 🌐 Language Selector */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setLangOpen(!langOpen)}
+              className="inline-flex items-center gap-1.5 rounded-full border border-amber-400/30 bg-amber-400/5 px-3 py-1.5 text-xs font-semibold text-amber-200 shadow-[0_0_20px_rgba(251,191,36,0.35)] transition hover:border-amber-300 hover:bg-amber-400/15"
+              title={`Current: ${currentLang.name}`}
+            >
+              <span className="text-base">{currentLang.flag}</span>
+              <span className="hidden sm:inline">{currentLang.code.toUpperCase()}</span>
+              <svg className={cn("h-3 w-3 transition-transform", langOpen && "rotate-180")} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
+                <path d="M6 9l6 6 6-6" />
+              </svg>
+            </button>
+
+            {/* Dropdown */}
+            {langOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setLangOpen(false)} />
+                <div className="absolute right-0 top-full z-50 mt-2 w-56 overflow-hidden rounded-2xl border border-amber-400/30 bg-black/95 backdrop-blur-xl shadow-[0_0_30px_rgba(251,191,36,0.4)]">
+                  <div className="border-b border-amber-400/20 px-3 py-2">
+                    <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">Language Preference</p>
+                    <p className="text-[10px] text-zinc-500">Applies to streaming servers</p>
+                  </div>
+                  {LANGUAGE_OPTIONS.map((lang) => (
+                    <button
+                      key={lang.code}
+                      type="button"
+                      onClick={() => {
+                        setPreferredLanguage(lang.code);
+                        setLangOpen(false);
+                      }}
+                      className={cn(
+                        "flex w-full items-center gap-3 px-3 py-2 text-sm transition",
+                        preferredLanguage === lang.code
+                          ? "bg-amber-400/20 text-amber-100"
+                          : "text-zinc-300 hover:bg-amber-400/10 hover:text-amber-100"
+                      )}
+                    >
+                      <span className="text-xl">{lang.flag}</span>
+                      <span className="flex-1 text-left">{lang.name}</span>
+                      {preferredLanguage === lang.code && (
+                        <span className="text-amber-400">✓</span>
+                      )}
+                    </button>
+                  ))}
+                  <div className="border-t border-amber-400/20 bg-black/50 px-3 py-2">
+                    <p className="text-[9px] text-zinc-500 italic">
+                      💡 Availability depends on streaming server
+                    </p>
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
           <button
             type="button"
             onClick={onOpenSearch}
@@ -91,7 +153,18 @@ export function Navbar({ onOpenSearch }: NavbarProps) {
           </button>
         </div>
 
-        <div className="flex items-center gap-3 md:hidden">
+        {/* Mobile actions */}
+        <div className="flex items-center gap-2 md:hidden">
+          {/* Mobile Language Button */}
+          <button
+            type="button"
+            onClick={() => setLangOpen(!langOpen)}
+            className="flex h-9 items-center gap-1 rounded-full border border-amber-400/40 bg-black/60 px-2 text-amber-200"
+            title={currentLang.name}
+          >
+            <span className="text-base">{currentLang.flag}</span>
+          </button>
+
           <button
             type="button"
             aria-label="Open search"
@@ -142,6 +215,45 @@ export function Navbar({ onOpenSearch }: NavbarProps) {
         </div>
       </nav>
 
+      {/* Mobile Language Dropdown */}
+      {langOpen && (
+        <div className="border-t border-amber-500/10 bg-gradient-to-b from-black/95 to-zinc-950/95 md:hidden">
+          <div className="flikq-container py-3">
+            <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300 mb-2">
+              🌐 Language Preference
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              {LANGUAGE_OPTIONS.map((lang) => (
+                <button
+                  key={lang.code}
+                  type="button"
+                  onClick={() => {
+                    setPreferredLanguage(lang.code);
+                    setLangOpen(false);
+                  }}
+                  className={cn(
+                    "flex items-center gap-2 rounded-xl border px-3 py-2 text-sm transition",
+                    preferredLanguage === lang.code
+                      ? "border-amber-400 bg-amber-400/20 text-amber-100"
+                      : "border-zinc-700 bg-black/70 text-zinc-300 hover:border-amber-400/60"
+                  )}
+                >
+                  <span className="text-lg">{lang.flag}</span>
+                  <span className="flex-1 text-left text-xs">{lang.name}</span>
+                  {preferredLanguage === lang.code && (
+                    <span className="text-amber-400">✓</span>
+                  )}
+                </button>
+              ))}
+            </div>
+            <p className="mt-2 text-[10px] text-zinc-500 italic text-center">
+              💡 Availability depends on streaming server
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Mobile menu */}
       {open && (
         <div className="border-t border-amber-500/10 bg-gradient-to-b from-black/95 via-black/95 to-zinc-950/95 md:hidden">
           <div className="flikq-container flex flex-col gap-1 py-3 text-sm font-medium text-zinc-200">
