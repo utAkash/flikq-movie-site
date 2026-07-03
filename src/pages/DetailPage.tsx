@@ -3,12 +3,14 @@ import { useNavigate, useParams } from "react-router-dom";
 import {
   fetchCredits,
   fetchDetail,
+  fetchSeasonDetails,
   fetchSimilar,
   fetchVideos,
   fetchWatchProviders,
   getBackdropUrl,
   getDisplayTitle,
   getPosterUrl,
+  getStillUrl,
   getYear,
   normalizeWatchProviders,
   pickBestTrailer,
@@ -16,6 +18,7 @@ import {
   type NormalizedProvider,
   type TmdbCastMember,
   type TmdbDetail,
+  type TmdbEpisode,
   type TmdbTitle,
 } from "@/services/tmdb";
 import { getContentLabel, isAnime, isCDrama, isKDrama } from "@/utils/contentTags";
@@ -47,19 +50,14 @@ function createInitialState(): DetailState {
 // ✅ DETECT HINDI/BOLLYWOOD CONTENT
 function isHindiContent(detail: TmdbDetail | null): boolean {
   if (!detail) return false;
-  
-  // Check original language
   if (detail.original_language === "hi") return true;
-  
-  // Check origin country (India)
   if (detail.origin_country && Array.isArray(detail.origin_country)) {
     if (detail.origin_country.includes("IN")) return true;
   }
-  
   return false;
 }
 
-// 🇮🇳 INDIAN STREAMING PLATFORMS WITH SEARCH LINKS
+// 🇮🇳 INDIAN STREAMING PLATFORMS
 const INDIAN_PLATFORMS = [
   {
     name: "JioCinema",
@@ -123,33 +121,38 @@ function buildProviderStreamingUrl(provider: NormalizedProvider, movieTitle: str
   return `https://www.google.com/search?q=watch+${encodedTitle}+on+${encodedProvider}`;
 }
 
-// ONLY TESTED WORKING SERVERS
+// TV EPISODE-AWARE SERVER URLS
 const getVideoServers = (
   imdbId: string | null,
   tmdbId: number,
-  isMovie: boolean
+  isMovie: boolean,
+  season?: number,
+  episode?: number
 ): { name: string; url: string }[] => {
   if (!imdbId && !tmdbId) return [];
 
   const type = isMovie ? "movie" : "tv";
   const idToUse = imdbId || tmdbId;
 
+  // Build episode path for TV shows
+  const episodePath = !isMovie && season && episode ? `/${season}/${episode}` : "";
+
   return [
     {
       name: "Server 1 ⭐ (Best Quality)",
-      url: `https://vidsrc.to/embed/${type}/${idToUse}`,
+      url: `https://vidsrc.to/embed/${type}/${idToUse}${episodePath}`,
     },
     {
       name: "Server 2 (Backup)",
-      url: `https://vidsrc.xyz/embed/${type}/${idToUse}`,
+      url: `https://vidsrc.xyz/embed/${type}/${idToUse}${episodePath}`,
     },
     {
       name: "Server 3 (Alternative)",
-      url: `https://vidsrc.cc/v2/embed/${type}/${idToUse}`,
+      url: `https://vidsrc.cc/v2/embed/${type}/${idToUse}${episodePath}`,
     },
     {
       name: "Server 4 (Multi-Lang)",
-      url: `https://www.2embed.cc/embed/${imdbId || tmdbId}`,
+      url: `https://www.2embed.cc/embed${!isMovie && season && episode ? `tv/${imdbId || tmdbId}&s=${season}&e=${episode}` : `/${imdbId || tmdbId}`}`,
     },
   ];
 };
@@ -183,6 +186,14 @@ export function DetailPage() {
   const [showDisclaimer, setShowDisclaimer] = useState(false);
   const [showPlayerModal, setShowPlayerModal] = useState(false);
   const [selectedServer, setSelectedServer] = useState(0);
+  
+  // 📺 TV EPISODE STATES
+  const [selectedSeason, setSelectedSeason] = useState<number>(1);
+  const [selectedEpisode, setSelectedEpisode] = useState<number>(1);
+  const [seasonEpisodes, setSeasonEpisodes] = useState<TmdbEpisode[]>([]);
+  const [loadingEpisodes, setLoadingEpisodes] = useState(false);
+  const [episodesError, setEpisodesError] = useState<string | null>(null);
+  
   const { addToWatchlist, removeFromWatchlist, isInWatchlist, trackViewed } = useWatchlist();
 
   useEffect(() => {
@@ -223,6 +234,34 @@ export function DetailPage() {
     return () => { cancelled = true; };
   }, [id, mediaType, trackViewed]);
 
+  // 📺 LOAD EPISODES WHEN SEASON CHANGES (for TV shows only)
+  useEffect(() => {
+    if (isMovie || !state.detail || !state.detail.number_of_seasons) return;
+    
+    let cancelled = false;
+    
+    async function loadEpisodes() {
+      setLoadingEpisodes(true);
+      setEpisodesError(null);
+      try {
+        const seasonData = await fetchSeasonDetails(id, selectedSeason);
+        if (cancelled) return;
+        setSeasonEpisodes(seasonData.episodes || []);
+        // Reset to episode 1 when season changes
+        setSelectedEpisode(1);
+      } catch (err) {
+        if (cancelled) return;
+        setEpisodesError(err instanceof Error ? err.message : "Failed to load episodes");
+        setSeasonEpisodes([]);
+      } finally {
+        if (!cancelled) setLoadingEpisodes(false);
+      }
+    }
+    
+    void loadEpisodes();
+    return () => { cancelled = true; };
+  }, [id, mediaType, selectedSeason, state.detail, isMovie]);
+
   useEffect(() => {
     if (!showPlayerModal) return;
     const handleKeyDown = (event: KeyboardEvent) => {
@@ -245,8 +284,12 @@ export function DetailPage() {
   const contentLabel = detail ? getContentLabel(detail, mediaType) : undefined;
   const imdbId = detail?.imdb_id ?? null;
   const isHindi = isHindiContent(detail);
+  const numberOfSeasons = detail?.number_of_seasons || 0;
 
-  const videoServers = detail ? getVideoServers(imdbId, detail.id, isMovie) : [];
+  // Get video servers with episode info for TV shows
+  const videoServers = detail 
+    ? getVideoServers(imdbId, detail.id, isMovie, isSeries ? selectedSeason : undefined, isSeries ? selectedEpisode : undefined)
+    : [];
   const currentVideoUrl = videoServers[selectedServer]?.url || null;
 
   const whyYouMightLike = detail ? buildWhyYouMightLike(detail, providers) : "";
@@ -281,6 +324,29 @@ export function DetailPage() {
   const handleHindiDubSearch = () => {
     const searchQuery = encodeURIComponent(`${title} hindi dubbed full movie`);
     window.open(`https://www.youtube.com/results?search_query=${searchQuery}`, "_blank", "noopener,noreferrer");
+  };
+
+  const handleEpisodeClick = (episodeNumber: number) => {
+    setSelectedEpisode(episodeNumber);
+    setShowDisclaimer(true);
+  };
+
+  const handleNextEpisode = () => {
+    if (selectedEpisode < seasonEpisodes.length) {
+      setSelectedEpisode(selectedEpisode + 1);
+    } else if (selectedSeason < numberOfSeasons) {
+      setSelectedSeason(selectedSeason + 1);
+      setSelectedEpisode(1);
+    }
+  };
+
+  const handlePreviousEpisode = () => {
+    if (selectedEpisode > 1) {
+      setSelectedEpisode(selectedEpisode - 1);
+    } else if (selectedSeason > 1) {
+      setSelectedSeason(selectedSeason - 1);
+      // Will need to load previous season's episodes to know count
+    }
   };
 
   if (!id || Number.isNaN(id)) return <div className="flikq-container py-10 text-sm text-red-400">Invalid title id.</div>;
@@ -330,6 +396,7 @@ export function DetailPage() {
                 <div className="flex flex-wrap items-center gap-2 text-xs text-zinc-300 sm:text-sm">
                   {year && <span>{year}</span>}
                   {runtime && <span>• {isSeries ? `${runtime} min per episode` : `${runtime} min`}</span>}
+                  {isSeries && numberOfSeasons > 0 && <span>• {numberOfSeasons} Season{numberOfSeasons > 1 ? "s" : ""}</span>}
                   {genres.length > 0 && <span>• {genres.join(" • ")}</span>}
                   {rating && <span>• ★ {rating}</span>}
                   {detail.original_language && <span>• {detail.original_language.toUpperCase()}</span>}
@@ -355,7 +422,7 @@ export function DetailPage() {
                 )}
               </div>
 
-              {/* 🇮🇳 HINDI/BOLLYWOOD BANNER - ONLY FOR HINDI CONTENT */}
+              {/* 🇮🇳 HINDI/BOLLYWOOD BANNER */}
               {isHindi && (
                 <div className="mt-4 overflow-hidden rounded-2xl border-2 border-orange-400/60 bg-gradient-to-br from-orange-950/80 via-red-950/60 to-amber-950/80 p-4 shadow-[0_0_40px_rgba(249,115,22,0.4)] sm:p-5">
                   <div className="mb-3 flex items-center gap-3">
@@ -393,50 +460,42 @@ export function DetailPage() {
                       </button>
                     ))}
                   </div>
-                  <p className="mt-3 text-[10px] text-orange-200/70 sm:text-[11px]">
-                    ✨ <strong>Recommended:</strong> Use these platforms for guaranteed Hindi audio and best quality
-                  </p>
                 </div>
               )}
 
-              {/* BIG ATTENTION-GRABBING WATCH FULL MOVIE/EPISODE BUTTON */}
-              <div className="pt-3">
-                <button
-                  type="button"
-                  onClick={handleOpenWatchFullMovie}
-                  className="group relative inline-flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 px-8 py-4 text-sm font-bold uppercase tracking-[0.3em] text-white shadow-[0_0_40px_rgba(239,68,68,0.7)] transition-all duration-300 hover:scale-105 hover:shadow-[0_0_60px_rgba(239,68,68,1)] sm:text-base"
-                >
-                  {/* Animated shine */}
-                  <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
-
-                  {/* Pulsing play icon */}
-                  <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
-                    <span className="absolute inset-0 animate-ping rounded-full bg-white/40" />
-                    <svg className="relative h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="currentColor">
-                      <path d="M8 5v14l11-7z" />
-                    </svg>
-                  </span>
-
-                  {/* Two-line text */}
-                  <span className="relative flex flex-col items-start leading-tight">
-                    <span className="text-[10px] font-medium text-white/80 sm:text-xs">▶ STREAM NOW</span>
-                    <span className="text-sm font-black sm:text-base">{isMovie ? "Watch Full Movie" : "Watch Full Episode"}</span>
-                  </span>
-
-                  {/* Arrow icon */}
-                  <svg className="relative h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M5 12h14M12 5l7 7-7 7" />
-                  </svg>
-                </button>
-                <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">
-                  ⚡ HD Quality • Multiple Servers • Free Streaming
-                  {!isHindi && (
-                    <span className="ml-2 text-amber-400/70">
-                      • <button onClick={handleHindiDubSearch} className="underline hover:text-amber-300">Looking for Hindi dub? Search YouTube</button>
+              {/* BIG WATCH BUTTON - Only for movies or if not showing episodes */}
+              {isMovie && (
+                <div className="pt-3">
+                  <button
+                    type="button"
+                    onClick={handleOpenWatchFullMovie}
+                    className="group relative inline-flex items-center gap-3 overflow-hidden rounded-2xl bg-gradient-to-r from-red-700 via-red-600 to-orange-500 px-8 py-4 text-sm font-bold uppercase tracking-[0.3em] text-white shadow-[0_0_40px_rgba(239,68,68,0.7)] transition-all duration-300 hover:scale-105 hover:shadow-[0_0_60px_rgba(239,68,68,1)] sm:text-base"
+                  >
+                    <span className="absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/30 to-transparent group-hover:translate-x-full transition-transform duration-1000" />
+                    <span className="relative flex h-8 w-8 items-center justify-center rounded-full bg-white/20 backdrop-blur-sm">
+                      <span className="absolute inset-0 animate-ping rounded-full bg-white/40" />
+                      <svg className="relative h-4 w-4 sm:h-5 sm:w-5" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M8 5v14l11-7z" />
+                      </svg>
                     </span>
-                  )}
-                </p>
-              </div>
+                    <span className="relative flex flex-col items-start leading-tight">
+                      <span className="text-[10px] font-medium text-white/80 sm:text-xs">▶ STREAM NOW</span>
+                      <span className="text-sm font-black sm:text-base">Watch Full Movie</span>
+                    </span>
+                    <svg className="relative h-5 w-5 transition-transform duration-300 group-hover:translate-x-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M5 12h14M12 5l7 7-7 7" />
+                    </svg>
+                  </button>
+                  <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">
+                    ⚡ HD Quality • Multiple Servers • Free Streaming
+                    {!isHindi && (
+                      <span className="ml-2 text-amber-400/70">
+                        • <button onClick={handleHindiDubSearch} className="underline hover:text-amber-300">Looking for Hindi dub? Search YouTube</button>
+                      </span>
+                    )}
+                  </p>
+                </div>
+              )}
 
               {credits.length > 0 && (
                 <div className="space-y-1 pt-2">
@@ -454,6 +513,136 @@ export function DetailPage() {
           </div>
         </div>
       </section>
+
+      {/* 📺 TV EPISODE SELECTOR - ONLY FOR TV SHOWS */}
+      {isSeries && numberOfSeasons > 0 && (
+        <section className="flikq-container space-y-4 pb-6">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">📺 Episodes</p>
+              <p className="mt-1 text-xs text-zinc-400 sm:text-sm">
+                Select a season and episode to watch
+              </p>
+            </div>
+
+            {/* SEASON SELECTOR */}
+            <div className="flex items-center gap-2">
+              <label className="text-xs font-semibold uppercase tracking-[0.2em] text-zinc-400">Season:</label>
+              <select
+                value={selectedSeason}
+                onChange={(e) => setSelectedSeason(Number(e.target.value))}
+                className="rounded-full border border-amber-400/60 bg-black/80 px-4 py-2 text-sm font-semibold text-amber-100 outline-none hover:border-amber-300 cursor-pointer"
+              >
+                {Array.from({ length: numberOfSeasons }, (_, i) => i + 1).map((season) => (
+                  <option key={season} value={season} className="bg-black">
+                    Season {season}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          {/* EPISODES GRID */}
+          {loadingEpisodes ? (
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {Array.from({ length: 8 }).map((_, idx) => (
+                <div key={idx} className="animate-pulse">
+                  <div className="aspect-video rounded-xl bg-zinc-900" />
+                  <div className="mt-2 h-3 w-3/4 rounded bg-zinc-900" />
+                  <div className="mt-1 h-2 w-1/2 rounded bg-zinc-900" />
+                </div>
+              ))}
+            </div>
+          ) : episodesError ? (
+            <p className="text-sm text-red-400">{episodesError}</p>
+          ) : seasonEpisodes.length === 0 ? (
+            <p className="text-sm text-zinc-500">No episodes available for this season.</p>
+          ) : (
+            <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
+              {seasonEpisodes.map((episode) => {
+                const stillUrl = getStillUrl(episode.still_path, "w300");
+                return (
+                  <button
+                    key={episode.id}
+                    type="button"
+                    onClick={() => handleEpisodeClick(episode.episode_number)}
+                    className="group relative overflow-hidden rounded-xl border border-zinc-800 bg-gradient-to-b from-zinc-900 to-black text-left transition-all duration-300 hover:border-amber-400/60 hover:shadow-[0_0_25px_rgba(251,191,36,0.4)] hover:scale-[1.02]"
+                  >
+                    {/* Episode Thumbnail */}
+                    <div className="relative aspect-video overflow-hidden bg-zinc-900">
+                      {stillUrl ? (
+                        <img
+                          src={stillUrl}
+                          alt={episode.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-110"
+                        />
+                      ) : (
+                        <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-zinc-800 to-zinc-950 text-4xl text-zinc-700">
+                          🎬
+                        </div>
+                      )}
+                      
+                      {/* Play button overlay */}
+                      <div className="absolute inset-0 flex items-center justify-center bg-black/40 opacity-0 transition-opacity duration-300 group-hover:opacity-100">
+                        <div className="flex h-14 w-14 items-center justify-center rounded-full bg-red-600 shadow-[0_0_25px_rgba(239,68,68,0.9)]">
+                          <svg className="ml-1 h-6 w-6 text-white" viewBox="0 0 24 24" fill="currentColor">
+                            <path d="M8 5v14l11-7z" />
+                          </svg>
+                        </div>
+                      </div>
+
+                      {/* Episode number badge */}
+                      <div className="absolute left-2 top-2 rounded-full bg-black/90 px-2 py-0.5 text-[10px] font-bold text-amber-300">
+                        EP {episode.episode_number}
+                      </div>
+
+                      {/* Rating badge */}
+                      {episode.vote_average > 0 && (
+                        <div className="absolute right-2 top-2 rounded-full bg-black/90 px-2 py-0.5 text-[10px] font-bold text-yellow-400">
+                          ★ {episode.vote_average.toFixed(1)}
+                        </div>
+                      )}
+
+                      {/* Runtime badge */}
+                      {episode.runtime && (
+                        <div className="absolute bottom-2 right-2 rounded-full bg-black/90 px-2 py-0.5 text-[10px] font-semibold text-zinc-300">
+                          {episode.runtime}m
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Episode info */}
+                    <div className="p-3">
+                      <p className="text-[10px] font-semibold uppercase tracking-wider text-amber-400">
+                        Episode {episode.episode_number}
+                      </p>
+                      <h3 className="mt-1 line-clamp-1 text-sm font-bold text-zinc-100 group-hover:text-amber-100">
+                        {episode.name}
+                      </h3>
+                      {episode.air_date && (
+                        <p className="mt-1 text-[10px] text-zinc-500">
+                          {new Date(episode.air_date).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
+                        </p>
+                      )}
+                      {episode.overview && (
+                        <p className="mt-2 line-clamp-2 text-[11px] text-zinc-400">
+                          {episode.overview}
+                        </p>
+                      )}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
+          {/* Info text */}
+          <p className="text-[11px] text-zinc-500">
+            💡 Click any episode to start watching. You can switch between seasons using the dropdown above.
+          </p>
+        </section>
+      )}
 
       <section className="flikq-container space-y-4 pb-6">
         <p className="text-xs font-semibold uppercase tracking-[0.3em] text-zinc-400">Official Trailer</p>
@@ -517,13 +706,18 @@ export function DetailPage() {
           <div className="absolute inset-0" onClick={handleCloseDisclaimer} />
           <div className="relative z-10 w-full max-w-md rounded-2xl border border-zinc-800 bg-gradient-to-b from-zinc-950 via-black to-zinc-950 p-5 shadow-[0_0_30px_rgba(0,0,0,0.9)] mx-4">
             <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">Leaving Flikq</p>
+            {isSeries && (
+              <p className="mt-2 text-sm font-bold text-amber-200">
+                📺 Season {selectedSeason} • Episode {selectedEpisode}
+              </p>
+            )}
             <p className="mt-3 text-sm text-zinc-200">
               You are now connecting to a third-party streaming server. Install <strong className="text-amber-300">uBlock Origin</strong> in Chrome for ad-free experience.
             </p>
             {isHindi && (
               <div className="mt-3 rounded-lg border border-orange-400/40 bg-orange-950/40 p-3">
                 <p className="text-xs text-orange-200">
-                  🇮🇳 <strong>Hindi Content Notice:</strong> Third-party servers may not have Hindi audio. For guaranteed Hindi, use <strong>JioCinema, Hotstar, or ZEE5</strong> shown above.
+                  🇮🇳 <strong>Hindi Content Notice:</strong> Third-party servers may not have Hindi audio.
                 </p>
               </div>
             )}
@@ -547,9 +741,42 @@ export function DetailPage() {
                 </svg>
                 <span>Back</span>
               </button>
-              <p className="hidden truncate text-sm font-semibold text-zinc-100 sm:block">{title}</p>
+              <div className="hidden text-center sm:block">
+                <p className="truncate text-sm font-semibold text-zinc-100">{title}</p>
+                {isSeries && (
+                  <p className="text-[11px] text-amber-300">Season {selectedSeason} • Episode {selectedEpisode}</p>
+                )}
+              </div>
               <div className="flex items-center gap-2">
-                <button type="button" onClick={handleOpenInNewTab} title="Open in new tab for fullscreen and zoom" className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100">
+                {/* Previous Episode Button - only for TV shows */}
+                {isSeries && (
+                  <button 
+                    type="button" 
+                    onClick={handlePreviousEpisode} 
+                    disabled={selectedSeason === 1 && selectedEpisode === 1}
+                    title="Previous Episode"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M15 18l-6-6 6-6" />
+                    </svg>
+                  </button>
+                )}
+                {/* Next Episode Button - only for TV shows */}
+                {isSeries && (
+                  <button 
+                    type="button" 
+                    onClick={handleNextEpisode}
+                    disabled={selectedSeason === numberOfSeasons && selectedEpisode === seasonEpisodes.length}
+                    title="Next Episode"
+                    className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100 disabled:opacity-30 disabled:cursor-not-allowed"
+                  >
+                    <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M9 18l6-6-6-6" />
+                    </svg>
+                  </button>
+                )}
+                <button type="button" onClick={handleOpenInNewTab} title="Open in new tab" className="flex h-9 w-9 items-center justify-center rounded-full border border-zinc-700 bg-black/80 text-zinc-200 hover:border-amber-400 hover:text-amber-100">
                   <svg className="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round">
                     <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6" />
                     <path d="M15 3h6v6M10 14L21 3" />
@@ -572,11 +799,10 @@ export function DetailPage() {
               <p className="ml-auto text-[10px] text-zinc-500">💡 Try different servers if one is slow</p>
             </div>
 
-            {/* HINDI NOTICE IN PLAYER */}
             {isHindi && (
               <div className="rounded-lg border border-orange-400/40 bg-orange-950/40 px-3 py-2">
                 <p className="text-[10px] text-orange-200 sm:text-[11px]">
-                  🇮🇳 <strong>For guaranteed Hindi audio:</strong> Close this player and use the <strong>JioCinema, Hotstar, ZEE5</strong> buttons from the previous page.
+                  🇮🇳 <strong>For guaranteed Hindi audio:</strong> Use JioCinema, Hotstar, ZEE5 from previous page.
                 </p>
               </div>
             )}
@@ -588,7 +814,18 @@ export function DetailPage() {
           <div className="flex flex-1 items-center justify-center px-2 py-2 sm:px-4 sm:py-4">
             {currentVideoUrl ? (
               <div className="relative h-full w-full max-w-7xl overflow-hidden rounded-xl border border-zinc-800 bg-black shadow-[0_0_40px_rgba(0,0,0,1)]">
-                <iframe key={selectedServer} src={currentVideoUrl} title={title} allowFullScreen frameBorder="0" referrerPolicy="origin" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" className="h-full w-full" style={{ minHeight: "300px" }} />
+                <iframe 
+                  key={`${selectedServer}-${selectedSeason}-${selectedEpisode}`} 
+                  src={currentVideoUrl} 
+                  title={title} 
+                  allowFullScreen 
+                  frameBorder="0" 
+                  referrerPolicy="origin" 
+                  loading="lazy" 
+                  allow="autoplay; encrypted-media; picture-in-picture; fullscreen" 
+                  className="h-full w-full" 
+                  style={{ minHeight: "300px" }} 
+                />
               </div>
             ) : (
               <div className="mx-auto max-w-md rounded-2xl border border-zinc-800 bg-zinc-950 px-5 py-6 text-center text-sm text-zinc-200">
@@ -600,12 +837,15 @@ export function DetailPage() {
 
           {/* BOTTOM TIP BAR */}
           <div className="bg-black/80 px-3 py-2 text-center text-[10px] text-zinc-400 sm:text-[11px]">
-            <span className="hidden sm:inline">💡 For fullscreen, use the player's fullscreen button or </span>
+            <span className="hidden sm:inline">💡 For fullscreen use </span>
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">F11</kbd>
-            <span> • For zoom use </span>
+            <span> • Zoom: </span>
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">Ctrl</kbd>
             <span> + </span>
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">+/-</kbd>
+            {isSeries && (
+              <span className="ml-2">• Use ← → arrows for prev/next episode</span>
+            )}
           </div>
         </div>
       )}
