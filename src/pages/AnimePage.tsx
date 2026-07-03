@@ -27,10 +27,10 @@ export function AnimePage() {
   const [airing, setAiring] = useState<SectionState>(createInitial);
   const [upcoming, setUpcoming] = useState<SectionState>(createInitial);
   const [animeMovies, setAnimeMovies] = useState<SectionState>(createInitial);
-  const [action, setAction] = useState<SectionState>(createInitial);
   const [romance, setRomance] = useState<SectionState>(createInitial);
-  const [fantasy, setFantasy] = useState<SectionState>(createInitial);
+  const [action, setAction] = useState<SectionState>(createInitial);
   const [isekai, setIsekai] = useState<SectionState>(createInitial);
+  const [fantasy, setFantasy] = useState<SectionState>(createInitial);
   const [sliceOfLife, setSliceOfLife] = useState<SectionState>(createInitial);
   const [horror, setHorror] = useState<SectionState>(createInitial);
   const [shounen, setShounen] = useState<SectionState>(createInitial);
@@ -70,20 +70,20 @@ export function AnimePage() {
     }
   };
 
-  // Load sections with staggered timing to avoid rate limiting
+  // Load sections in the SAME ORDER as displayed for better UX
   useEffect(() => {
     let cancelled = false;
 
     const load = async () => {
-      // Load in sequence with small delays to respect Jikan rate limit
+      // Load in display order
       if (!cancelled) await loadSection(setTopAnime, () => getTopAnime(1));
       if (!cancelled) await loadSection(setAiring, () => getAiringAnime(1));
       if (!cancelled) await loadSection(setUpcoming, () => getUpcomingAnime(1));
       if (!cancelled) await loadSection(setAnimeMovies, () => getAnimeByType("movie", 1));
-      if (!cancelled) await loadSection(setAction, () => getAnimeByGenre(ANIME_GENRES.ACTION, 1));
       if (!cancelled) await loadSection(setRomance, () => getAnimeByGenre(ANIME_GENRES.ROMANCE, 1));
-      if (!cancelled) await loadSection(setFantasy, () => getAnimeByGenre(ANIME_GENRES.FANTASY, 1));
+      if (!cancelled) await loadSection(setAction, () => getAnimeByGenre(ANIME_GENRES.ACTION, 1));
       if (!cancelled) await loadSection(setIsekai, () => getAnimeByGenre(ANIME_GENRES.ISEKAI, 1));
+      if (!cancelled) await loadSection(setFantasy, () => getAnimeByGenre(ANIME_GENRES.FANTASY, 1));
       if (!cancelled) await loadSection(setSliceOfLife, () => getAnimeByGenre(ANIME_GENRES.SLICE_OF_LIFE, 1));
       if (!cancelled) await loadSection(setHorror, () => getAnimeByGenre(ANIME_GENRES.HORROR, 1));
       if (!cancelled) await loadSection(setShounen, () => getAnimeByGenre(ANIME_GENRES.SHOUNEN, 1));
@@ -117,7 +117,8 @@ export function AnimePage() {
         </p>
       </section>
 
-           <section className="space-y-5 pb-6">
+      <section className="space-y-5 pb-6">
+        {/* 1. Top Rated */}
         <HorizontalRail
           title="🏆 Top Rated Anime"
           subtitle="The highest-rated anime of all time from the MyAnimeList community."
@@ -126,6 +127,8 @@ export function AnimePage() {
           error={topAnime.error}
           fallbackMediaType="tv"
         />
+
+        {/* 2. Currently Airing */}
         <HorizontalRail
           title="📺 Currently Airing"
           subtitle="New episodes airing this season - stay up to date!"
@@ -134,6 +137,8 @@ export function AnimePage() {
           error={airing.error}
           fallbackMediaType="tv"
         />
+
+        {/* 3. Upcoming */}
         <HorizontalRail
           title="🔥 Upcoming Anime"
           subtitle="Get hyped for these upcoming anime releases."
@@ -142,6 +147,8 @@ export function AnimePage() {
           error={upcoming.error}
           fallbackMediaType="tv"
         />
+
+        {/* 4. Anime Movies */}
         <HorizontalRail
           title="🎬 Anime Movies"
           subtitle="Feature-length anime films - from Ghibli to Makoto Shinkai masterpieces."
@@ -150,6 +157,8 @@ export function AnimePage() {
           error={animeMovies.error}
           fallbackMediaType="movie"
         />
+
+        {/* 5. Romance */}
         <HorizontalRail
           title="💖 Romance & Drama"
           subtitle="Heart-touching love stories and emotional journeys."
@@ -158,6 +167,8 @@ export function AnimePage() {
           error={romance.error}
           fallbackMediaType="tv"
         />
+
+        {/* 6. Action */}
         <HorizontalRail
           title="⚔️ Action & Battle"
           subtitle="Epic battles, martial arts, and non-stop action."
@@ -166,6 +177,8 @@ export function AnimePage() {
           error={action.error}
           fallbackMediaType="tv"
         />
+
+        {/* 7. Isekai */}
         <HorizontalRail
           title="🌀 Isekai Adventures"
           subtitle="Reincarnation, other worlds, and being transported to fantasy realms."
@@ -174,6 +187,8 @@ export function AnimePage() {
           error={isekai.error}
           fallbackMediaType="tv"
         />
+
+        {/* 8. Fantasy */}
         <HorizontalRail
           title="🌟 Fantasy Worlds"
           subtitle="Magical adventures in extraordinary worlds."
@@ -182,6 +197,8 @@ export function AnimePage() {
           error={fantasy.error}
           fallbackMediaType="tv"
         />
+
+        {/* 9. Slice of Life */}
         <HorizontalRail
           title="☕ Slice of Life"
           subtitle="Cozy, everyday stories with relatable characters."
@@ -190,6 +207,8 @@ export function AnimePage() {
           error={sliceOfLife.error}
           fallbackMediaType="tv"
         />
+
+        {/* 10. Horror */}
         <HorizontalRail
           title="👻 Horror & Thriller"
           subtitle="Spine-chilling horror and psychological thrillers."
@@ -198,6 +217,8 @@ export function AnimePage() {
           error={horror.error}
           fallbackMediaType="tv"
         />
+
+        {/* 11. Shounen (LAST) */}
         <HorizontalRail
           title="🔥 Shounen Legends"
           subtitle="Iconic shounen anime - power-ups, friendship, and epic quests."
