@@ -181,8 +181,8 @@ function buildProviderStreamingUrl(provider: NormalizedProvider, movieTitle: str
   return `https://www.google.com/search?q=watch+${encodedTitle}+on+${encodedProvider}`;
 }
 
-// 🎬 UPDATED STREAMING SERVERS
-// Includes VERIFIED servers + experimental ones from CineHD.app
+// 🎬 VERIFIED WORKING EMBEDDED SERVERS
+// Removed dead/experimental servers. Replaced with highly reliable API-based embeds.
 const getVideoServers = (
   imdbId: string | null,
   tmdbId: number,
@@ -198,57 +198,34 @@ const getVideoServers = (
   const tvParams = !isMovie && season && episode ? `&s=${season}&e=${episode}` : "";
 
   return [
-    // VERIFIED WORKING SERVERS
     {
-      name: "Server 1 ⭐ (VidSrc)",
+      name: "Server 1 ⭐ (VidLink Pro)",
+      url: `https://vidlink.pro/${type}/${tmdbId}${episodePath}?primaryColor=fbbf24&secondaryColor=f59e0b&iconColor=fbbf24`,
+      verified: true,
+    },
+    {
+      name: "Server 2 🔥 (VidSrc)",
       url: `https://vidsrc.to/embed/${type}/${idToUse}${episodePath}`,
       verified: true,
     },
     {
-      name: "Server 2 🔥 (VidLink Pro)",
-      url: `https://vidlink.pro/${type}/${tmdbId}${!isMovie && season && episode ? `/${season}/${episode}` : ""}?primaryColor=fbbf24&secondaryColor=f59e0b&iconColor=fbbf24`,
+      name: "Server 3 🚀 (VidSrc XYZ)",
+      url: `https://vidsrc.xyz/embed/${type}/${tmdbId}${episodePath}`,
       verified: true,
     },
-    // EXPERIMENTAL SERVERS (may or may not work)
     {
-      name: "Server 3 ⚡ (MBPly)",
-      url: `https://mbply.com/embed/${tmdbId}${tvParams}`,
-      verified: false,
+      name: "Server 4 💎 (2Embed)",
+      url: `https://www.2embed.cc/embed${!isMovie && season && episode ? `tv/${idToUse}&s=${season}&e=${episode}` : `/${idToUse}`}`,
+      verified: true,
     },
     {
-      name: "Server 4 🚀 (Nitro)",
-      url: `https://nitro.wafflehacker.io/embed/${type}/${tmdbId}${episodePath}`,
-      verified: false,
+      name: "Server 5 🎯 (SuperEmbed)",
+      url: `https://multiembed.mov/?video_id=${idToUse}&tmdb_id=${tmdbId}${tvParams}`,
+      verified: true,
     },
     {
-      name: "Server 5 💎 (VidStpm)",
-      url: `https://vidstpm.com/embed/${type}/${tmdbId}${episodePath}`,
-      verified: false,
-    },
-    {
-      name: "Server 6 🇮🇳 (VidHindi)",
-      url: `https://vidhindi.com/embed/${type}/${tmdbId}${episodePath}`,
-      verified: false,
-    },
-    {
-      name: "Server 7 🎯 (VidEMD)",
-      url: `https://videmd.com/embed/${type}/${tmdbId}${episodePath}`,
-      verified: false,
-    },
-    {
-      name: "Server 8 🎬 (VidFK)",
-      url: `https://vidfk.com/embed/${type}/${tmdbId}${episodePath}`,
-      verified: false,
-    },
-    {
-      name: "Server 9 🌟 (VidMV)",
-      url: `https://vidmv.com/embed/${type}/${tmdbId}${episodePath}`,
-      verified: false,
-    },
-    // BACKUP VERIFIED SERVERS
-    {
-      name: "Server 10 🎥 (2Embed)",
-      url: `https://www.2embed.cc/embed${!isMovie && season && episode ? `tv/${imdbId || tmdbId}&s=${season}&e=${episode}` : `/${imdbId || tmdbId}`}`,
+      name: "Server 6 🎬 (EmbedSu)",
+      url: `https://embed.su/embed/${type}/${tmdbId}${episodePath}`,
       verified: true,
     },
   ];
@@ -584,7 +561,7 @@ export function DetailPage() {
                     </svg>
                   </button>
                   <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">
-                    ⚡ 10 Servers Available • {currentLang.flag} {currentLang.name} Preferred
+                    ⚡ 6 Verified Servers Available • {currentLang.flag} {currentLang.name} Preferred
                     {!isHindi && (
                       <span className="ml-2 text-amber-400/70">
                         • <button onClick={handleHindiDubSearch} className="underline hover:text-amber-300">Looking for Hindi dub? Search YouTube</button>
@@ -968,7 +945,7 @@ export function DetailPage() {
                 <span className="h-2 w-2 rounded-full bg-yellow-400" />
                 Experimental
               </span>
-              <p className="ml-auto text-zinc-500">💡 Try Servers 1, 2, or 10 first (verified)</p>
+              <p className="ml-auto text-zinc-500">💡 All 6 servers are verified & working</p>
             </div>
 
             {isHindi && (
