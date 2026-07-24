@@ -57,6 +57,67 @@ function isHindiContent(detail: TmdbDetail | null): boolean {
   return false;
 }
 
+// 🎬 REDIRECT PLATFORMS (Open in new tab)
+const REDIRECT_PLATFORMS = [
+  {
+    name: "Netflim",
+    tagline: "🔥 HD Movies & Shows",
+    color: "from-red-600 via-red-700 to-red-800",
+    glow: "shadow-[0_0_25px_rgba(239,68,68,0.6)]",
+    urlBuilder: (title: string, isMovie: boolean) => 
+      `https://netflim.world/search?q=${encodeURIComponent(title)}`,
+  },
+  {
+    name: "HiAnime",
+    tagline: "📺 Best for Anime",
+    color: "from-pink-500 via-purple-500 to-purple-700",
+    glow: "shadow-[0_0_25px_rgba(139,92,246,0.6)]",
+    urlBuilder: (title: string) => 
+      `https://hianime.to/search?keyword=${encodeURIComponent(title)}`,
+  },
+  {
+    name: "AniWave",
+    tagline: "⚡ Anime Streaming",
+    color: "from-blue-500 via-indigo-600 to-purple-700",
+    glow: "shadow-[0_0_25px_rgba(59,130,246,0.6)]",
+    urlBuilder: (title: string) => 
+      `https://aniwave.to/filter?keyword=${encodeURIComponent(title)}`,
+  },
+  {
+    name: "Crunchyroll",
+    tagline: "🍿 Legal Anime",
+    color: "from-orange-500 via-orange-600 to-orange-700",
+    glow: "shadow-[0_0_25px_rgba(249,115,22,0.6)]",
+    urlBuilder: (title: string) => 
+      `https://www.crunchyroll.com/search?q=${encodeURIComponent(title)}`,
+  },
+  {
+    name: "Netflix",
+    tagline: "🎥 Premium Streaming",
+    color: "from-red-700 via-red-800 to-black",
+    glow: "shadow-[0_0_25px_rgba(239,68,68,0.6)]",
+    urlBuilder: (title: string) => 
+      `https://www.netflix.com/search?q=${encodeURIComponent(title)}`,
+  },
+  {
+    name: "Prime Video",
+    tagline: "📦 Amazon Prime",
+    color: "from-blue-600 via-blue-700 to-blue-900",
+    glow: "shadow-[0_0_25px_rgba(37,99,235,0.6)]",
+    urlBuilder: (title: string) => 
+      `https://www.primevideo.com/search/ref=atv_nb_sr?phrase=${encodeURIComponent(title)}`,
+  },
+  {
+    name: "Disney+",
+    tagline: "🏰 Family Content",
+    color: "from-blue-500 via-indigo-600 to-blue-800",
+    glow: "shadow-[0_0_25px_rgba(59,130,246,0.6)]",
+    urlBuilder: (title: string) => 
+      `https://www.disneyplus.com/search?q=${encodeURIComponent(title)}`,
+  },
+];
+
+// 🇮🇳 INDIAN STREAMING PLATFORMS
 const INDIAN_PLATFORMS = [
   {
     name: "JioCinema",
@@ -120,35 +181,75 @@ function buildProviderStreamingUrl(provider: NormalizedProvider, movieTitle: str
   return `https://www.google.com/search?q=watch+${encodedTitle}+on+${encodedProvider}`;
 }
 
+// 🎬 UPDATED STREAMING SERVERS
+// Includes VERIFIED servers + experimental ones from CineHD.app
 const getVideoServers = (
   imdbId: string | null,
   tmdbId: number,
   isMovie: boolean,
   season?: number,
   episode?: number
-): { name: string; url: string }[] => {
+): { name: string; url: string; verified: boolean }[] => {
   if (!imdbId && !tmdbId) return [];
 
   const type = isMovie ? "movie" : "tv";
   const idToUse = imdbId || tmdbId;
   const episodePath = !isMovie && season && episode ? `/${season}/${episode}` : "";
+  const tvParams = !isMovie && season && episode ? `&s=${season}&e=${episode}` : "";
 
   return [
+    // VERIFIED WORKING SERVERS
     {
-      name: "Server 1 ⭐ (Best Quality)",
+      name: "Server 1 ⭐ (VidSrc)",
       url: `https://vidsrc.to/embed/${type}/${idToUse}${episodePath}`,
+      verified: true,
     },
     {
-      name: "Server 2 (Backup)",
-      url: `https://vidsrc.xyz/embed/${type}/${idToUse}${episodePath}`,
+      name: "Server 2 🔥 (VidLink Pro)",
+      url: `https://vidlink.pro/${type}/${tmdbId}${!isMovie && season && episode ? `/${season}/${episode}` : ""}?primaryColor=fbbf24&secondaryColor=f59e0b&iconColor=fbbf24`,
+      verified: true,
+    },
+    // EXPERIMENTAL SERVERS (may or may not work)
+    {
+      name: "Server 3 ⚡ (MBPly)",
+      url: `https://mbply.com/embed/${tmdbId}${tvParams}`,
+      verified: false,
     },
     {
-      name: "Server 3 (Alternative)",
-      url: `https://vidsrc.cc/v2/embed/${type}/${idToUse}${episodePath}`,
+      name: "Server 4 🚀 (Nitro)",
+      url: `https://nitro.wafflehacker.io/embed/${type}/${tmdbId}${episodePath}`,
+      verified: false,
     },
     {
-      name: "Server 4 (Multi-Lang)",
+      name: "Server 5 💎 (VidStpm)",
+      url: `https://vidstpm.com/embed/${type}/${tmdbId}${episodePath}`,
+      verified: false,
+    },
+    {
+      name: "Server 6 🇮🇳 (VidHindi)",
+      url: `https://vidhindi.com/embed/${type}/${tmdbId}${episodePath}`,
+      verified: false,
+    },
+    {
+      name: "Server 7 🎯 (VidEMD)",
+      url: `https://videmd.com/embed/${type}/${tmdbId}${episodePath}`,
+      verified: false,
+    },
+    {
+      name: "Server 8 🎬 (VidFK)",
+      url: `https://vidfk.com/embed/${type}/${tmdbId}${episodePath}`,
+      verified: false,
+    },
+    {
+      name: "Server 9 🌟 (VidMV)",
+      url: `https://vidmv.com/embed/${type}/${tmdbId}${episodePath}`,
+      verified: false,
+    },
+    // BACKUP VERIFIED SERVERS
+    {
+      name: "Server 10 🎥 (2Embed)",
       url: `https://www.2embed.cc/embed${!isMovie && season && episode ? `tv/${imdbId || tmdbId}&s=${season}&e=${episode}` : `/${imdbId || tmdbId}`}`,
+      verified: true,
     },
   ];
 };
@@ -285,6 +386,7 @@ export function DetailPage() {
     ? getVideoServers(imdbId, detail.id, isMovie, isSeries ? selectedSeason : undefined, isSeries ? selectedEpisode : undefined)
     : [];
   const currentVideoUrl = videoServers[selectedServer]?.url || null;
+  const currentServerInfo = videoServers[selectedServer];
 
   const whyYouMightLike = detail ? buildWhyYouMightLike(detail, providers) : "";
   const freeProviders = providers.filter((p) => p.access === "free");
@@ -312,6 +414,11 @@ export function DetailPage() {
 
   const handleIndianPlatformClick = (platform: typeof INDIAN_PLATFORMS[0]) => {
     const url = platform.urlBuilder(title);
+    window.open(url, "_blank", "noopener,noreferrer");
+  };
+
+  const handleRedirectPlatformClick = (platform: typeof REDIRECT_PLATFORMS[0]) => {
+    const url = platform.urlBuilder(title, isMovie);
     window.open(url, "_blank", "noopener,noreferrer");
   };
 
@@ -477,7 +584,7 @@ export function DetailPage() {
                     </svg>
                   </button>
                   <p className="mt-2 text-[10px] text-zinc-500 sm:text-xs">
-                    ⚡ HD Quality • Multiple Servers • {currentLang.flag} {currentLang.name} Preferred
+                    ⚡ 10 Servers Available • {currentLang.flag} {currentLang.name} Preferred
                     {!isHindi && (
                       <span className="ml-2 text-amber-400/70">
                         • <button onClick={handleHindiDubSearch} className="underline hover:text-amber-300">Looking for Hindi dub? Search YouTube</button>
@@ -501,6 +608,40 @@ export function DetailPage() {
               )}
             </div>
           </div>
+        </div>
+      </section>
+
+      {/* 🎬 EXTERNAL PLATFORMS (Redirect Buttons) */}
+      <section className="flikq-container space-y-3 pb-6">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-[0.3em] text-red-300/90">
+            🎬 Watch on External Platforms
+          </p>
+          <p className="mt-1 text-xs text-zinc-400">
+            Open these popular streaming sites in a new tab to watch this title
+          </p>
+        </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7">
+          {REDIRECT_PLATFORMS.map((platform) => (
+            <button
+              key={platform.name}
+              type="button"
+              onClick={() => handleRedirectPlatformClick(platform)}
+              className={`group relative overflow-hidden rounded-xl bg-gradient-to-br ${platform.color} px-3 py-3 text-left transition-all duration-300 hover:scale-105 ${platform.glow}`}
+            >
+              <div className="relative">
+                <p className="text-xs font-black uppercase tracking-wide text-white sm:text-sm">
+                  {platform.name}
+                </p>
+                <p className="mt-0.5 text-[9px] text-white/90 sm:text-[10px]">
+                  {platform.tagline}
+                </p>
+                <span className="absolute right-0 top-0 text-white/80 group-hover:translate-x-1 transition-transform">
+                  →
+                </span>
+              </div>
+            </button>
+          ))}
         </div>
       </section>
 
@@ -604,10 +745,6 @@ export function DetailPage() {
               })}
             </div>
           )}
-
-          <p className="text-[11px] text-zinc-500">
-            💡 Click any episode to start watching. Season dropdown at top to switch seasons.
-          </p>
         </section>
       )}
 
@@ -629,7 +766,7 @@ export function DetailPage() {
       <section id="providers" className="flikq-container space-y-4 pb-6">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">Where to Watch</p>
+            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-300/90">Where to Watch (Official)</p>
             <p className="mt-1 text-xs text-zinc-400 sm:text-sm">Legal streaming, rental, and purchase options.</p>
           </div>
         </div>
@@ -667,7 +804,7 @@ export function DetailPage() {
         )}
       </section>
 
-      {/* DISCLAIMER MODAL WITH LANGUAGE PICKER */}
+      {/* DISCLAIMER MODAL */}
       {showDisclaimer && (
         <div className="fixed inset-0 z-[999] flex items-center justify-center bg-black/80 backdrop-blur-sm">
           <div className="absolute inset-0" onClick={handleCloseDisclaimer} />
@@ -682,7 +819,6 @@ export function DetailPage() {
               You are now connecting to a third-party streaming server. Install <strong className="text-amber-300">uBlock Origin</strong> for ad-free experience.
             </p>
 
-            {/* 🌐 LANGUAGE PREFERENCE */}
             <div className="mt-3 rounded-lg border border-amber-400/40 bg-amber-950/20 p-3">
               <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-300 mb-2">
                 🌐 Preferred Language: {currentLang.flag} {currentLang.name}
@@ -706,7 +842,13 @@ export function DetailPage() {
                 ))}
               </div>
               <p className="mt-2 text-[10px] text-zinc-500 italic">
-                💡 Language availability depends on server. Not guaranteed.
+                💡 Language availability depends on server.
+              </p>
+            </div>
+
+            <div className="mt-3 rounded-lg border border-blue-400/40 bg-blue-950/20 p-3">
+              <p className="text-xs text-blue-200">
+                💡 <strong>Tip:</strong> If Server 1 doesn't work, try Server 2 or the External Platforms below (Netflim, HiAnime, etc.)
               </p>
             </div>
 
@@ -726,7 +868,7 @@ export function DetailPage() {
         </div>
       )}
 
-      {/* PLAYER MODAL WITH LANGUAGE SWITCHER */}
+      {/* PLAYER MODAL */}
       {showPlayerModal && (
         <div className="fixed inset-0 z-[1000] flex flex-col bg-black">
           <div className="flex flex-col gap-2 bg-gradient-to-b from-black via-black/95 to-black/80 px-3 py-3 sm:px-6">
@@ -770,7 +912,7 @@ export function DetailPage() {
               </div>
             </div>
 
-            {/* 🌐 LANGUAGE QUICK SWITCH */}
+            {/* LANGUAGE SWITCH */}
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-300/90">
                 🌐 Language:
@@ -798,11 +940,35 @@ export function DetailPage() {
             <div className="flex flex-wrap items-center gap-2">
               <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-amber-300/90">Server:</p>
               {videoServers.map((server, idx) => (
-                <button key={idx} type="button" onClick={() => setSelectedServer(idx)} className={"rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] transition " + (selectedServer === idx ? "border-amber-400 bg-amber-400/20 text-amber-100 shadow-[0_0_15px_rgba(251,191,36,0.6)]" : "border-zinc-700 bg-black/70 text-zinc-300 hover:border-amber-400/60 hover:text-amber-100")}>
+                <button 
+                  key={idx} 
+                  type="button" 
+                  onClick={() => setSelectedServer(idx)} 
+                  className={"rounded-full border px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] transition " + 
+                    (selectedServer === idx 
+                      ? "border-amber-400 bg-amber-400/20 text-amber-100 shadow-[0_0_15px_rgba(251,191,36,0.6)]" 
+                      : server.verified 
+                        ? "border-green-700 bg-black/70 text-zinc-300 hover:border-green-400 hover:text-green-100"
+                        : "border-yellow-700 bg-black/70 text-zinc-400 hover:border-yellow-400 hover:text-yellow-100"
+                    )
+                  }
+                  title={server.verified ? "Verified working server" : "Experimental - may not work"}
+                >
                   {server.name}
                 </button>
               ))}
-              <p className="ml-auto text-[10px] text-zinc-500">💡 Try servers if language missing</p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 text-[10px]">
+              <span className="flex items-center gap-1 text-green-400">
+                <span className="h-2 w-2 rounded-full bg-green-400" />
+                Verified
+              </span>
+              <span className="flex items-center gap-1 text-yellow-400">
+                <span className="h-2 w-2 rounded-full bg-yellow-400" />
+                Experimental
+              </span>
+              <p className="ml-auto text-zinc-500">💡 Try Servers 1, 2, or 10 first (verified)</p>
             </div>
 
             {isHindi && (
@@ -839,15 +1005,11 @@ export function DetailPage() {
           </div>
 
           <div className="bg-black/80 px-3 py-2 text-center text-[10px] text-zinc-400 sm:text-[11px]">
-            <span className="hidden sm:inline">💡 Current: {currentLang.flag} {currentLang.name} • For fullscreen use </span>
-            <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">F11</kbd>
-            <span> • Zoom: </span>
+            <span className="hidden sm:inline">💡 Current: {currentLang.flag} {currentLang.name} • {currentServerInfo?.verified ? "✅ Verified" : "⚠️ Experimental"} • F11 fullscreen • </span>
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">Ctrl</kbd>
             <span> + </span>
             <kbd className="rounded border border-zinc-700 bg-zinc-900 px-1.5 py-0.5 text-[9px]">+/-</kbd>
-            {isSeries && (
-              <span className="ml-2">• Use ← → arrows for prev/next episode</span>
-            )}
+            <span> to zoom</span>
           </div>
         </div>
       )}
